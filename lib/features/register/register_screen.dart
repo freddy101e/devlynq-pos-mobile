@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api.dart';
+import '../../core/app_state.dart';
+import '../../core/models.dart';
+import '../../core/theme.dart';
+import '../../widgets/common.dart';
+
+final registersProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final session = ref.watch(appProvider.select((s) => s.session))!;
+  if (!session.can('devlynq.read.registers')) return const [];
+  final list = await ref.watch(apiProvider).get<List>('registers');
+  return [for (final r in list) Map<String, dynamic>.from(r as Map)];
+});
+
+/// The cash drawer: open it, add or take out cash, and close it with a count.
+class RegisterScreen extends ConsumerStatefulWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+  bool _busy = false;
+
+  Future<void> _action(String action, int registerId, {required String title, required String amountLabel, String? note, double? suggested}) async {
+    final input = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _AmountSheet(title: title, amountLabel: amountLabel, note: note, suggested: suggested),
+    );
+    if (input == null) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(apiProvider).post('registers/$action/$registerId', input);
+      await ref.read(appProvider.notifier).refreshSession();
+      ref.invalidate(registersProvider);
+      if (mounted) {
+        showMessage(context, switch (action) {
+          'open' => 'The register is open.',
+          'close' => 'The register is closed.',
+          'register-cash-in' => 'Cash added.',
+          _ => 'Cash taken out.',
+        });
+      }
+    } catch (error) {
+      if (mounted) showMessage(context, ApiException.from(error).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = Pos.of(context);
+    final money = ref.watch(currencyProvider);
+    final session = ref.watch(appProvider.select((s) => s.session))!;
+    final open = session.register;
+    final registers = ref.watch(registersProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Cash register'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh),
+            onPressed: () {
+              ref.read(appProvider.notifier).refreshSession();
+              ref.invalidate(registersProvider);
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        children: [
+          if (open != null) ...[
+            Text(open['name']?.toString() ?? 'Register', style: TextStyle(color: pos.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            Text(
+              money.format(toDouble(open['balance'])),
+              style: TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w700, letterSpacing: -0.8, fontFeatures: tabular, color: pos.ink),
+            ),
+            const SizedBox(height: 6),
+            Text('In the drawer now. Open and in use by you.', style: TextStyle(color: pos.muted)),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _action('register-cash-in', toInt(open['id'])!, title: 'Add cash', amountLabel: 'Amount added'),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Cash in'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _action('register-cash-out', toInt(open['id'])!, title: 'Take out cash', amountLabel: 'Amount taken out'),
+                    icon: const Icon(Icons.remove),
+                    label: const Text('Cash out'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () => _action(
+                        'close',
+                        toInt(open['id'])!,
+                        title: 'Close the register',
+                        amountLabel: 'Cash counted in the drawer',
+                        note: 'Count the cash in the drawer. The store compares it with the expected ${money.format(toDouble(open['balance']))}.',
+                      ),
+              child: const Text('Close the register'),
+            ),
+          ] else ...[
+            Text('No register open', style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 6),
+            Text(
+              session.registersOn ? 'Open a register before you sell. Count the cash you start with.' : 'This store doesn\'t use cash registers for sales.',
+              style: TextStyle(color: pos.muted, height: 1.4),
+            ),
+          ],
+          registers.when(
+            loading: () => const Padding(padding: EdgeInsets.all(24), child: LoadingView()),
+            error: (e, _) => MessageView.error(e, onRetry: () => ref.invalidate(registersProvider)),
+            data: (list) {
+              if (list.isEmpty) return const SizedBox.shrink();
+              return PanelSection(
+                title: 'Registers',
+                children: [
+                  for (final r in list)
+                    ListTile(
+                      title: Text(r['name']?.toString() ?? 'Register', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(_statusText(r, session.userId), style: TextStyle(color: pos.muted)),
+                      trailing: open == null && r['status'] == 'closed'
+                          ? OutlinedButton(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _action('open', toInt(r['id'])!, title: 'Open ${r['name']}', amountLabel: 'Cash in the drawer to start'),
+                              child: const Text('Open'),
+                            )
+                          : Text(money.format(toDouble(r['balance'])), style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: tabular)),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _statusText(Map<String, dynamic> r, int me) => switch (r['status']) {
+        'opened' => toInt(r['used_by']) == me ? 'Open · you' : 'Open · in use by someone else',
+        'closed' => 'Closed',
+        'disabled' => 'Turned off',
+        _ => r['status']?.toString() ?? '',
+      };
+}
+
+class _AmountSheet extends StatefulWidget {
+  const _AmountSheet({required this.title, required this.amountLabel, this.note, this.suggested});
+
+  final String title;
+  final String amountLabel;
+  final String? note;
+  final double? suggested;
+
+  @override
+  State<_AmountSheet> createState() => _AmountSheetState();
+}
+
+class _AmountSheetState extends State<_AmountSheet> {
+  late final _amount = TextEditingController(text: widget.suggested?.toStringAsFixed(2) ?? '');
+  final _description = TextEditingController();
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = Pos.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
+          if (widget.note != null) ...[const SizedBox(height: 6), Text(widget.note!, style: TextStyle(color: pos.muted, height: 1.4))],
+          const SizedBox(height: 16),
+          TextField(
+            controller: _amount,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(fontFeatures: tabular, fontWeight: FontWeight.w600, fontSize: 18),
+            decoration: InputDecoration(labelText: widget.amountLabel),
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: _description, decoration: const InputDecoration(labelText: 'Note (optional)')),
+          const SizedBox(height: 18),
+          FilledButton(
+            onPressed: () {
+              final value = double.tryParse(_amount.text.replaceAll(',', '.'));
+              if (value == null || value < 0) {
+                showMessage(context, 'Enter an amount.');
+                return;
+              }
+              Navigator.of(context).pop({'amount': value, 'description': _description.text.trim()});
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+}

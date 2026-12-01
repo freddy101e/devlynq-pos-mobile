@@ -1,0 +1,63 @@
+# DevLynq POS — mobile app
+
+One Flutter app for every DevLynq POS store. Staff link the app to their store, then sign in with their normal username and password. What each person sees depends on their role's permissions, the same as on the website.
+
+The server side lives in this repo: `routes/api/mobile.php` (API `/api/mobile/v1`), `app/Services/MobileApp.php`, `app/Http/Controllers/Mobile/`, and the **Settings → Mobile app** page. The plan and decisions are in `docs/MOBILE_APP_PLAN.md`.
+
+## How a device finds its store
+
+Each store is its own install, so its web address is its identity.
+
+- **Scan:** Settings → Mobile app on the store's website shows a QR code (`devlynq://link?store=https://…`). In the app, tap **Scan the code**.
+- **Type:** the store's address, for example `mixandsip.devlynq.com`. `https://` is added. Addresses ending in `.test` or `.local`, and IP addresses, use `http://` for local testing.
+
+The app calls `GET /api/mobile/v1/store` and shows the store's name and logo to confirm. Then:
+- the store's theme colors, light and dark, style the whole app;
+- **Settings → Switch store** links more stores on the same device.
+
+## Screens
+
+| Area | What it does | Shown when the role has |
+| --- | --- | --- |
+| POS | Categories with stickers, search, camera barcode scan, sizes, cart, customer, hold, pay (cash/card/split, change), receipt | `devlynq.create.orders` |
+| Today | Sales today vs yesterday, orders, average, open orders, sales by hour, top products, payments | `read.dashboard` |
+| Orders | Filters, search, details, take payment, open in POS, print, void | an orders read permission |
+| Cash register | Open, cash in/out, close with count | `devlynq.use.registers` (registers on) |
+| My shift | Clock in/out and breaks, own person only | `devlynq.team.clock` |
+| Reports | Sales by category, payments, low stock | report permissions |
+| More | Products, categories, units, stock history, customers, groups, coupons, rewards, unpaid orders, instalments, payment types, suppliers, procurements, transactions, accounts, taxes, registers, users | each table's own read permission; create, edit and delete follow its other permissions |
+
+**Edited on the website only:** products, procurements and users. Their forms are too detailed for the app, so the app shows their lists and details only.
+
+## Printing
+
+Receipts print to 58 mm or 80 mm ESC/POS printers over Bluetooth or USB, on Android only:
+- the native code is `android/app/src/main/kotlin/com/devlynq/devlynq_pos/MainActivity.kt` and `UsbPrinterBridge.kt`, carried over from the original Mix & Sip app;
+- the receipt layout comes from `GET /api/mobile/v1/orders/{id}/receipt`.
+
+Set it up in **Settings → Printer**: pick the printer, paper width and "Print after every sale".
+
+## Run and build
+
+Flutter 3.44+ (installed at `%USERPROFILE%\develop\bin`).
+
+```powershell
+Set-Location C:\wamp64\www\mixsip-studio\mobile
+flutter pub get
+flutter analyze
+flutter run                      # a connected Android phone or emulator
+flutter build apk --release      # Android package in build\app\outputs\flutter-apk\
+```
+
+- **Local testing on a phone:** debug builds allow `http://` (see `android/app/src/debug/AndroidManifest.xml`), so a phone on the same network can link to the PC's address. Release builds need `https`.
+- **Browser preview (no printing or camera):** `flutter build web`, then serve `build/web`.
+  - For a preview that starts signed in, build with `--dart-define-from-file=<file>` holding `PREVIEW_STORE` and `PREVIEW_TOKEN`, a token from a `mobile:` sign-in.
+  - Never commit that file or the built output.
+  - Product photos won't show in a browser preview unless the store sends CORS headers for `/storage`; the phone app is not affected.
+
+## Release checklist
+
+- **Version:** bump `version:` in `pubspec.yaml` and `appVersion` in `lib/core/app_state.dart` (same value).
+- **Breaking API changes:** add `/api/mobile/v2` and keep v1 working until devices update. Raise `DEVLYNQ_MOBILE_MIN_APP_VERSION` on the server to ask old apps to update.
+- **Android signing:** the release build still uses the debug key. Set up a release key before Play Store upload.
+- **App icon:** still the Flutter default. Replace the launcher icons in `android/app/src/main/res/mipmap-*` and `ios/Runner/Assets.xcassets/AppIcon.appiconset`.

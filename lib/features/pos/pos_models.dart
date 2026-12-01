@@ -1,0 +1,269 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/app_state.dart';
+import '../../core/models.dart';
+
+class PosCategory {
+  const PosCategory({required this.id, required this.name, this.count = 0});
+
+  final int id;
+  final String name;
+  final int count;
+
+  factory PosCategory.fromJson(Map<String, dynamic> json) => PosCategory(
+        id: toInt(json['id']) ?? 0,
+        name: json['name']?.toString() ?? '',
+        count: toInt(json['total_items']) ?? 0,
+      );
+}
+
+class UnitOption {
+  const UnitOption({
+    required this.id,
+    required this.unitId,
+    required this.name,
+    required this.price,
+    required this.stock,
+  });
+
+  /// The unit-quantity id the order needs.
+  final int id;
+  final int unitId;
+  final String name;
+  final double price;
+  final double stock;
+
+  factory UnitOption.fromJson(Map<String, dynamic> json) {
+    final unit = json['unit'] is Map ? Map<String, dynamic>.from(json['unit'] as Map) : const <String, dynamic>{};
+    return UnitOption(
+      id: toInt(json['id']) ?? 0,
+      unitId: toInt(json['unit_id']) ?? toInt(unit['id']) ?? 0,
+      name: unit['name']?.toString() ?? 'Each',
+      price: toDouble(json['sale_price']),
+      stock: toDouble(json['quantity']),
+    );
+  }
+}
+
+class PosProduct {
+  const PosProduct({
+    required this.id,
+    required this.name,
+    required this.categoryId,
+    required this.units,
+    this.image,
+    this.stockManaged = false,
+    this.categoryName,
+  });
+
+  final int id;
+  final String name;
+  final int? categoryId;
+  final String? categoryName;
+  final List<UnitOption> units;
+  final String? image;
+  final bool stockManaged;
+
+  double get fromPrice => units.isEmpty ? 0 : units.map((u) => u.price).reduce((a, b) => a < b ? a : b);
+
+  factory PosProduct.fromJson(Map<String, dynamic> json, {String? baseUrl}) {
+    final galleries = (json['galleries'] as List? ?? const []).whereType<Map>().toList();
+    Map? featured;
+    for (final g in galleries) {
+      if (g['featured'] == true || g['featured'] == 1) featured = g;
+    }
+    featured ??= galleries.isEmpty ? null : galleries.first;
+    var image = featured?['url']?.toString() ?? json['preview_url']?.toString();
+    if (image != null && image.isEmpty) image = null;
+    if (image != null && image.startsWith('/') && baseUrl != null) image = '$baseUrl$image';
+    final units = [
+      for (final u in (json['unit_quantities'] as List? ?? const []))
+        if ((u as Map)['visible'] != 0 && u['visible'] != false) UnitOption.fromJson(Map<String, dynamic>.from(u)),
+    ];
+    return PosProduct(
+      id: toInt(json['id']) ?? 0,
+      name: json['name']?.toString() ?? '',
+      categoryId: toInt(json['category_id']),
+      units: units,
+      image: image,
+      stockManaged: json['stock_management'] == 'enabled',
+    );
+  }
+}
+
+@immutable
+class CartLine {
+  const CartLine({
+    required this.productId,
+    required this.name,
+    required this.categoryId,
+    required this.unit,
+    required this.quantity,
+    required this.price,
+  });
+
+  final int productId;
+  final String name;
+  final int? categoryId;
+  final UnitOption unit;
+  final double quantity;
+  final double price;
+
+  double get total => price * quantity;
+  String get key => '$productId:${unit.id}';
+
+  CartLine copyWith({double? quantity}) => CartLine(
+        productId: productId,
+        name: name,
+        categoryId: categoryId,
+        unit: unit,
+        quantity: quantity ?? this.quantity,
+        price: price,
+      );
+
+  Map<String, dynamic> toOrder() => {
+        'product_id': productId,
+        'unit_quantity_id': unit.id,
+        'unit_id': unit.unitId,
+        'quantity': quantity,
+        'unit_price': price,
+        'total_price': total,
+      };
+}
+
+@immutable
+class Cart {
+  const Cart({
+    this.lines = const [],
+    this.customerId,
+    this.customerName,
+    this.orderId,
+    this.orderCode,
+    this.paidBefore = 0,
+    this.previousPayments = const [],
+  });
+
+  /// Payments already on an opened order; they must be sent back with their ids.
+  final List<Map<String, dynamic>> previousPayments;
+
+  final List<CartLine> lines;
+  final int? customerId;
+  final String? customerName;
+
+  /// Set when a held or unpaid order was opened for editing.
+  final int? orderId;
+  final String? orderCode;
+
+  /// What was already paid on that order.
+  final double paidBefore;
+
+  double get total => lines.fold(0, (sum, line) => sum + line.total);
+  double get due => (total - paidBefore).clamp(0, double.infinity).toDouble();
+  double get count => lines.fold(0, (sum, line) => sum + line.quantity);
+  bool get isEmpty => lines.isEmpty;
+
+  Cart copyWith({
+    List<CartLine>? lines,
+    int? customerId,
+    String? customerName,
+    bool clearCustomer = false,
+  }) =>
+      Cart(
+        lines: lines ?? this.lines,
+        customerId: clearCustomer ? null : (customerId ?? this.customerId),
+        customerName: clearCustomer ? null : (customerName ?? this.customerName),
+        orderId: orderId,
+        orderCode: orderCode,
+        paidBefore: paidBefore,
+        previousPayments: previousPayments,
+      );
+
+  /// The order as the store's POS expects it. [payments] are the new ones.
+  Map<String, dynamic> toOrder({List<Map<String, dynamic>> payments = const [], bool hold = false, String? title, int? registerId}) => {
+        'customer_id': ?customerId,
+        'type': {'identifier': 'takeaway'},
+        'products': [for (final l in lines) l.toOrder()],
+        'subtotal': total,
+        'total': total,
+        'payments': [
+          for (final p in previousPayments) {'id': p['id'], 'identifier': p['identifier'], 'value': p['value']},
+          ...payments,
+        ],
+        if (hold) 'payment_status': 'hold',
+        if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+        'register_id': ?registerId,
+      };
+}
+
+final cartProvider = NotifierProvider<CartController, Cart>(CartController.new);
+
+class CartController extends Notifier<Cart> {
+  @override
+  Cart build() {
+    // A new store or user starts with an empty cart.
+    ref.watch(appProvider.select((s) => '${s.current}:${s.session?.userId}'));
+    return const Cart();
+  }
+
+  void add(PosProduct product, UnitOption unit, {double quantity = 1}) {
+    final key = '${product.id}:${unit.id}';
+    final lines = [...state.lines];
+    final index = lines.indexWhere((l) => l.key == key);
+    if (index >= 0) {
+      lines[index] = lines[index].copyWith(quantity: lines[index].quantity + quantity);
+    } else {
+      lines.add(CartLine(productId: product.id, name: product.name, categoryId: product.categoryId, unit: unit, quantity: quantity, price: unit.price));
+    }
+    state = state.copyWith(lines: lines);
+  }
+
+  void setQuantity(String key, double quantity) {
+    state = state.copyWith(
+      lines: [
+        for (final l in state.lines)
+          if (l.key != key) l else if (quantity > 0) l.copyWith(quantity: quantity),
+      ],
+    );
+  }
+
+  void remove(String key) => setQuantity(key, 0);
+
+  void setCustomer(int? id, String? name) =>
+      state = id == null ? state.copyWith(clearCustomer: true) : state.copyWith(customerId: id, customerName: name);
+
+  void clear() => state = const Cart();
+
+  /// Loads a held or unpaid order so it can be changed and paid.
+  void loadOrder(Map<String, dynamic> order) {
+    final lines = <CartLine>[
+      for (final p in (order['products'] as List? ?? const []))
+        if ((p as Map)['status'] != 'returned')
+          CartLine(
+            productId: toInt(p['product_id']) ?? 0,
+            name: p['name']?.toString() ?? '',
+            categoryId: toInt(p['category_id']),
+            unit: UnitOption(
+              id: toInt(p['unit_quantity_id']) ?? 0,
+              unitId: toInt(p['unit_id']) ?? 0,
+              name: p['unit']?.toString() ?? '',
+              price: toDouble(p['unit_price']),
+              stock: 0,
+            ),
+            quantity: toDouble(p['quantity']),
+            price: toDouble(p['unit_price']),
+          ),
+    ];
+    final previous = [for (final p in (order['payments'] as List? ?? const [])) Map<String, dynamic>.from(p as Map)];
+    final paid = previous.fold<double>(0, (sum, p) => sum + toDouble(p['value']));
+    state = Cart(
+      previousPayments: previous,
+      lines: lines,
+      customerId: toInt(order['customer_id']),
+      customerName: order['customer']?.toString(),
+      orderId: toInt(order['id']),
+      orderCode: order['code']?.toString(),
+      paidBefore: paid,
+    );
+  }
+}
