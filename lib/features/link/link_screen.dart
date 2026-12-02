@@ -98,12 +98,7 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
         if (!widget.pushed) ...[
           Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: pos.accent, borderRadius: BorderRadius.circular(pos.radiusSm)),
-                child: Icon(Icons.point_of_sale_outlined, color: pos.accentInk, size: 22),
-              ),
+              Image.asset('assets/branding/logo.png', height: 38, semanticLabel: 'DevLynq'),
               const SizedBox(width: 12),
               Text('DevLynq POS', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             ],

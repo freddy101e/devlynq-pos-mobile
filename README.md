@@ -75,4 +75,10 @@ flutter build apk --release      # Android package in build\app\outputs\flutter-
   - **To build on another PC,** copy both files there and set `storeFile` in `key.properties` to the key's path. Without them, `flutter build apk --release` stops with a message on purpose.
   - **Every update must use this same key,** or phones refuse to install it over the installed app.
   - **Keep a backup of the `.devlynq` folder** somewhere safe, for example a password manager or an encrypted drive. If the key is lost, staff must uninstall and reinstall to get updates.
-- **App icon:** still the Flutter default. Replace the launcher icons in `android/app/src/main/res/mipmap-*` and `ios/Runner/Assets.xcassets/AppIcon.appiconset`.
+- **App icon and logo:** the DevLynq "D" logo.
+  - `assets/branding/` holds:
+    - `logo.png`: transparent, shown on the Link screen;
+    - `app_icon.png`: the logo on white, for the launcher, iOS and web;
+    - `app_icon_foreground.png`: Android's shaped icon, on a white background.
+  - After changing those files, run `dart run flutter_launcher_icons` (settings at the end of `pubspec.yaml`).
+  - The Android 11-and-older launch screen uses `android/app/src/main/res/drawable-*/splash_logo.png`.
