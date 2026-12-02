@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -25,11 +27,32 @@ android {
         versionName = flutter.versionName
     }
 
+    // Release builds are signed with the DevLynq POS upload key. Its settings are in
+    // android/key.properties (not in git; a backup copy is in %USERPROFILE%\.devlynq).
+    // Every update must use the same key, or phones refuse to install it over the old app.
+    val keyProperties = Properties()
+    val keyPropertiesFile = rootProject.file("key.properties")
+    if (keyPropertiesFile.exists()) {
+        keyPropertiesFile.inputStream().use { keyProperties.load(it) }
+    }
+
+    signingConfigs {
+        if (keyPropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (!keyPropertiesFile.exists()) {
+                throw GradleException("Release builds need android/key.properties and the DevLynq POS upload key. See mobile/README.md (Signing).")
+            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

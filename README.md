@@ -68,7 +68,11 @@ flutter build apk --release      # Android package in build\app\outputs\flutter-
   1. Build it with `flutter build apk --release` (about 70 MB, `build\app\outputs\flutter-apk\app-release.apk`).
   2. Upload it in **Settings → Mobile app → Android app** on the store's website.
   3. Staff open `https://<store>/app/android` on their phone (or scan the code on that page) and install it.
-- **Android signing:** the release build still uses this PC's debug key.
-  - Every update must be signed with the same key, or phones refuse to install it over the old one. So build updates on this PC, or set up a proper release key before handing the app out widely.
-  - Switching keys later means staff uninstall and reinstall.
+- **Signing (since Dec 1, 2026):** release builds are signed with the DevLynq POS upload key (certificate SHA-256 `fd23dfb8…91dbb3`).
+  - **Files, none of them in git:**
+    - the key: `%USERPROFILE%\.devlynq\devlynq-pos-upload.jks`;
+    - its settings and password: `mobile/android/key.properties`, with a copy in `%USERPROFILE%\.devlynq\key.properties`.
+  - **To build on another PC,** copy both files there and set `storeFile` in `key.properties` to the key's path. Without them, `flutter build apk --release` stops with a message on purpose.
+  - **Every update must use this same key,** or phones refuse to install it over the installed app.
+  - **Keep a backup of the `.devlynq` folder** somewhere safe, for example a password manager or an encrypted drive. If the key is lost, staff must uninstall and reinstall to get updates.
 - **App icon:** still the Flutter default. Replace the launcher icons in `android/app/src/main/res/mipmap-*` and `ios/Runner/Assets.xcassets/AppIcon.appiconset`.
