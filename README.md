@@ -2,7 +2,14 @@
 
 One Flutter app for every DevLynq POS store. Staff link the app to their store, then sign in with their normal username and password. What each person sees depends on their role's permissions, the same as on the website.
 
-The server side lives in this repo: `routes/api/mobile.php` (API `/api/mobile/v1`), `app/Services/MobileApp.php`, `app/Http/Controllers/Mobile/`, and the **Settings → Mobile app** page. The plan and decisions are in `docs/MOBILE_APP_PLAN.md`.
+**Repositories:**
+- **This app:** `https://github.com/freddy101e/devlynq-pos-mobile` (branch `main`). Locally it is checked out inside the POS folder, at `C:\wamp64\www\mixsip-studio\mobile`, and the POS repository ignores this folder. Commit and push app changes from here.
+- **The server side:** the POS repository, `https://github.com/freddy101e/devlynq-pos`. It holds:
+  - `routes/api/mobile.php` (API `/api/mobile/v1`);
+  - `app/Services/MobileApp.php` and `app/Http/Controllers/Mobile/`;
+  - the **Settings → Mobile app** page;
+  - the plan and decisions, in `docs/MOBILE_APP_PLAN.md`.
+- An API change needs a commit in each repository.
 
 ## How a device finds its store
 
