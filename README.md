@@ -64,5 +64,11 @@ flutter build apk --release      # Android package in build\app\outputs\flutter-
 
 - **Version:** bump `version:` in `pubspec.yaml` and `appVersion` in `lib/core/app_state.dart` (same value).
 - **Breaking API changes:** add `/api/mobile/v2` and keep v1 working until devices update. Raise `DEVLYNQ_MOBILE_MIN_APP_VERSION` on the server to ask old apps to update.
-- **Android signing:** the release build still uses the debug key. Set up a release key before Play Store upload.
+- **Handing the app to staff (no Play Store for now):**
+  1. Build it with `flutter build apk --release` (about 70 MB, `build\app\outputs\flutter-apk\app-release.apk`).
+  2. Upload it in **Settings → Mobile app → Android app** on the store's website.
+  3. Staff open `https://<store>/app/android` on their phone (or scan the code on that page) and install it.
+- **Android signing:** the release build still uses this PC's debug key.
+  - Every update must be signed with the same key, or phones refuse to install it over the old one. So build updates on this PC, or set up a proper release key before handing the app out widely.
+  - Switching keys later means staff uninstall and reinstall.
 - **App icon:** still the Flutter default. Replace the launcher icons in `android/app/src/main/res/mipmap-*` and `ios/Runner/Assets.xcassets/AppIcon.appiconset`.
