@@ -53,6 +53,12 @@ class ApiException implements Exception {
   }
 }
 
+/// Development only: build with --dart-define=DEV_HOST=mystore.test to reach a
+/// local store through an IP address (an Android emulator sees the PC as
+/// 10.0.2.2). Every request then asks the web server for that site by name.
+const devHost = String.fromEnvironment('DEV_HOST');
+const devHeaders = devHost == '' ? <String, String>{} : <String, String>{'Host': devHost};
+
 /// One client per linked store. The base address is the store's own address.
 class Api {
   Api(String storeUrl, {String? token, void Function()? onSignedOut})
@@ -62,6 +68,7 @@ class Api {
             connectTimeout: const Duration(seconds: 12),
             receiveTimeout: const Duration(seconds: 25),
             headers: {
+              ...devHeaders,
               'Accept': 'application/json',
               if (token != null) 'Authorization': 'Bearer $token',
             },
