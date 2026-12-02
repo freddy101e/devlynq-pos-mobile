@@ -1,0 +1,76 @@
+# DevLynq POS mobile app — Handoff (pick up here)
+
+**Last updated:** December 1, 2026, by Claude Code.
+**Repository:** `https://github.com/freddy101e/devlynq-pos-mobile`, branch `main`. Locally it is checked out at `C:\wamp64\www\mixsip-studio\mobile`, inside the web POS folder, which ignores it.
+**Read with:** `README.md` (screens, printing, build and release steps). For the server side, see the web POS repository's `HANDOFF.md`, `DEVLYNQ_POS_GUIDE.md` and `docs/MOBILE_APP_PLAN.md`, one folder up.
+
+This file says where the app stands right now. Any AI tool (Claude Code, Codex, ChatGPT) or developer reads it first, then updates it in the same commit as each finished piece of work.
+
+---
+
+## 1. Where things stand
+
+| Area | State |
+| --- | --- |
+| Version | **1.0.1** (`pubspec.yaml` `1.0.1+2`, and `appVersion` in `lib/core/app_state.dart`). Built and signed: `build\app\outputs\flutter-apk\app-release.apk` (about 70 MB). |
+| Live | 1.0.0 was uploaded in Settings → Mobile app on `https://pos.devlynq.com` and installed on the owner's Android phone from `/app/android`. **1.0.1 may not be uploaded yet.** |
+| Signing | Permanent upload key `%USERPROFILE%\.devlynq\devlynq-pos-upload.jks`; its password is in `android/key.properties`, with a copy in `%USERPROFILE%\.devlynq\`. **Neither is in git.** Every update must use this key, or phones refuse to install it over the old app. The owner should keep a backup. |
+| Distribution | No Play Store for now: upload the APK in the store's **Settings → Mobile app → Android app**. Staff download it from `https://<store>/app/android`. Android's Play Protect asks to scan it the first time. |
+| Tested | Browser preview (sale, Today, Orders, data lists and forms, Settings, tablet, dark); Android emulator (link screen, icon); install from live on a real phone. |
+| Not tested yet | A full sale on a real phone, the camera barcode and QR scan on a real phone, a Bluetooth/USB receipt printer, iOS. |
+
+## 2. What the app is
+
+- **One app for every store.** Staff link it to their store by scanning the QR code in Settings → Mobile app, or typing the address. They sign in with their store login. Each person sees only what their role allows.
+- **Code:** Flutter 3.44, Riverpod 3, dio.
+  - `lib/core/`: theme bound to the store's colours, API client, saved stores and sign-in.
+  - `lib/features/`: link, sign-in, shell, POS, orders, register, clock, reports, data lists and forms, settings.
+  - `lib/printing/`: ESC/POS over Bluetooth/USB. The native side is `android/app/src/main/kotlin/com/devlynq/devlynq_pos/`.
+- **The server API** is `/api/mobile/v1` in the web POS repository (`routes/api/mobile.php`). Keep it backward compatible: phones run old versions for a while. A breaking change goes into `/v2`.
+- **Branding:** the DevLynq logo is in `assets/branding/`. Icons are regenerated with `dart run flutter_launcher_icons`.
+
+## 3. History
+
+| Commit | What |
+| --- | --- |
+| `ab0860c` | App version 1: link, sign-in, POS, Today, Orders, register, my shift, reports, data lists and forms, settings, printing. |
+| `97742f1` | `DEV_HOST`, so the Android emulator can reach a local store at `10.0.2.2`. |
+| `d144231` | README: how staff download the APK from the store. |
+| `f4dff3d` | Release builds signed with the permanent DevLynq POS key. |
+| `f57d708` | DevLynq logo as the app icon (Android, iOS, web) and on the Link and launch screens. |
+| `3f865eb` | Link screen redesign: the logo on a white tile over a soft blue wash. |
+| `f116174` | Version 1.0.1. |
+
+The first five came from the web POS repository's `mobile/` folder, history kept with `git subtree split`.
+
+## 4. Pending (priority order)
+
+1. **Upload 1.0.1** on live (Settings → Mobile app, version `1.0.1`).
+2. **Real-phone test:** link by QR, sign in, a sale, the camera barcode scan, a Bluetooth and a USB receipt printer, reprint, hold and open order.
+3. **Drink add-ons and modifiers.** Once they exist on the server (web HANDOFF §5, item 1), the POS needs a picker for them.
+4. **Offline queue** (take orders without internet). Not started.
+5. **iOS build:** it needs a Mac. Bluetooth printing needs a different plugin there; USB isn't possible.
+6. **Play Store:** only if wanted later. It needs a store listing, privacy policy and screenshots.
+7. **Known limits:**
+   - products, procurements and users are edited on the website only;
+   - photos don't show in the browser preview (CORS on `/storage`);
+   - the first request after the local WAMP starts takes ~30 s.
+
+## 5. Rules (owner instructions)
+
+- The app is called **DevLynq POS**. Never use the original upstream product name of the web POS anywhere.
+- Never commit `android/key.properties`, `*.jks`, tokens or customer data.
+- Push only when the owner says so.
+- The owner signs in themselves. Don't type real passwords.
+- Before any release:
+  - bump the version in **both** `pubspec.yaml` and `appVersion`;
+  - run `flutter analyze` (must be clean);
+  - build with `flutter build apk --release` (no `DEV_HOST`);
+  - check the signer is `CN=DevLynq POS`.
+
+## 6. Before you hand off
+
+1. Delete temp files you made.
+2. Commit so `git status` is clean.
+3. Update this file: the date, sections 1, 3 and 4.
+4. If the server side changed, update the web POS repository's `HANDOFF.md` too, and commit there separately.
