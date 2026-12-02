@@ -71,23 +71,80 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
     final pos = Pos.of(context);
     final text = Theme.of(context).textTheme;
 
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      appBar: widget.pushed ? AppBar(title: const Text('Link a store')) : null,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: AnimatedSize(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                child: _found == null ? _finder(pos, text) : _confirmation(pos, text),
-              ),
-            ),
+      appBar: widget.pushed ? AppBar(title: const Text('Link a store'), backgroundColor: Colors.transparent) : null,
+      extendBodyBehindAppBar: widget.pushed,
+      body: DecoratedBox(
+        // A soft wash of the DevLynq blue behind the logo, fading into the page.
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0, 0.55],
+            colors: [dark ? const Color(0xFF0F2742) : const Color(0xFFE3F1FF), pos.ground],
+          ),
+        ),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // The logo takes the top of the screen; on short screens it shrinks and the page scrolls.
+              final heroHeight = (box.maxHeight * 0.47).clamp(230.0, 440.0);
+              return SingleChildScrollView(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(height: heroHeight, child: _hero(pos, text, heroHeight)),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+                          child: AnimatedSize(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            child: _found == null ? _finder(pos, text) : _confirmation(pos, text),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
+    );
+  }
+
+  Widget _hero(Pos pos, TextTheme text, double height) {
+    final logo = (height * 0.34).clamp(80.0, 132.0);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        // The logo on a white tile, like the app icon: its light stroke needs white behind it.
+        Container(
+          width: logo,
+          height: logo,
+          padding: EdgeInsets.all(logo * 0.17),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(logo * 0.26),
+            boxShadow: [BoxShadow(color: const Color(0xFF3B82F6).withValues(alpha: 0.18), blurRadius: 28, offset: const Offset(0, 12))],
+          ),
+          child: Image.asset('assets/branding/logo.png', fit: BoxFit.contain, semanticLabel: 'DevLynq'),
+        ),
+        SizedBox(height: logo * 0.26),
+        Text('DevLynq POS', style: text.headlineSmall?.copyWith(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.1)),
+        const SizedBox(height: 8),
+        Text(
+          'Sell, take payments and run your store from here.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: pos.muted, fontSize: 15),
+        ),
+      ],
     );
   }
 
@@ -95,16 +152,6 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!widget.pushed) ...[
-          Row(
-            children: [
-              Image.asset('assets/branding/logo.png', height: 38, semanticLabel: 'DevLynq'),
-              const SizedBox(width: 12),
-              Text('DevLynq POS', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-            ],
-          ),
-          const SizedBox(height: 40),
-        ],
         Text('Link your store', style: text.headlineSmall),
         const SizedBox(height: 8),
         Text(
@@ -112,11 +159,7 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
           style: TextStyle(color: pos.muted, height: 1.45),
         ),
         const SizedBox(height: 28),
-        FilledButton.icon(
-            onPressed: _busy ? null : _scan,
-            icon: const Icon(Icons.qr_code_scanner),
-            label: const Text('Scan the code'),
-          ),
+        FilledButton.icon(onPressed: _busy ? null : _scan, icon: const Icon(Icons.qr_code_scanner), label: const Text('Scan the code')),
         const SizedBox(height: 22),
         Row(
           children: [
@@ -135,19 +178,12 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
           autocorrect: false,
           textInputAction: TextInputAction.go,
           onSubmitted: _busy ? null : _lookUp,
-          decoration: InputDecoration(
-            hintText: 'mystore.devlynq.com',
-            prefixIcon: const Icon(Icons.language),
-            errorText: _error,
-            errorMaxLines: 3,
-          ),
+          decoration: InputDecoration(hintText: 'mystore.devlynq.com', prefixIcon: const Icon(Icons.language), errorText: _error, errorMaxLines: 3),
         ),
         const SizedBox(height: 12),
         OutlinedButton(
           onPressed: _busy ? null : () => _lookUp(_address.text),
-          child: _busy
-              ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: pos.muted))
-              : const Text('Find the store'),
+          child: _busy ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: pos.muted)) : const Text('Find the store'),
         ),
       ],
     );
@@ -195,10 +231,7 @@ class _LinkScreenState extends ConsumerState<LinkScreen> {
         const SizedBox(height: 24),
         FilledButton(onPressed: _busy ? null : _confirm, child: const Text('Link this store')),
         const SizedBox(height: 8),
-        TextButton(
-          onPressed: _busy ? null : () => setState(() => _found = null),
-          child: const Text('Not this store'),
-        ),
+        TextButton(onPressed: _busy ? null : () => setState(() => _found = null), child: const Text('Not this store')),
       ],
     );
   }
@@ -219,12 +252,7 @@ class _ScanScreenState extends State<_ScanScreen> {
     final pos = Pos.of(context);
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: const Text('Scan the store\'s code'),
-        shape: const Border(),
-      ),
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('Scan the store\'s code'), shape: const Border()),
       body: Stack(
         fit: StackFit.expand,
         children: [
