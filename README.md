@@ -38,11 +38,19 @@ The app calls `GET /api/mobile/v1/store` and shows the store's name and logo to 
 
 ## Printing
 
-Receipts print to 58 mm or 80 mm ESC/POS printers over Bluetooth or USB, on Android only:
-- the native code is `android/app/src/main/kotlin/com/devlynq/devlynq_pos/MainActivity.kt` and `UsbPrinterBridge.kt`, carried over from the original Mix & Sip app;
-- the receipt layout comes from `GET /api/mobile/v1/orders/{id}/receipt`.
+Receipts print to 58 mm or 80 mm ESC/POS printers three ways:
+- **Bluetooth and USB** (Android only). The native code is `android/app/src/main/kotlin/com/devlynq/devlynq_pos/MainActivity.kt` and `UsbPrinterBridge.kt`, carried over from the original Mix & Sip app.
+- **Network** (any phone, since 1.0.2). The app opens the printer's IP on port 9100 and sends the bytes (`lib/printing/network_send_io.dart`). Use it for printers with an Ethernet port, such as the Rongta RP326 (ESC/POS, 80 mm, cutter, cash-drawer port).
+  - The phone must be on the same network as the printer.
+  - A new printer often ships with a fixed IP from another network (the RP326 came as `10.1.100.130`). Set its IP to the shop's network first with the maker's tool, and check it on the self-test page (hold Feed while turning it on).
+  - Covered by `test/network_printing_test.dart`.
 
-Set it up in **Settings → Printer**: pick the printer, paper width and "Print after every sale".
+The receipt layout comes from `GET /api/mobile/v1/orders/{id}/receipt`.
+
+Set it up in **Settings → Printer**:
+- pick Bluetooth, USB or Network (for Network, the IP and port, then **Save and print a test**);
+- the paper width (80 mm = 48 characters per line);
+- "Print after every sale".
 
 ## Run and build
 

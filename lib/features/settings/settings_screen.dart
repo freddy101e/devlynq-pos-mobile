@@ -65,7 +65,9 @@ class SettingsScreen extends ConsumerWidget {
                       leading: const Icon(Icons.print_outlined),
                       title: Text(printer.ready ? (printer.name?.isNotEmpty ?? false ? printer.name! : printer.address!) : 'No printer chosen'),
                       subtitle: Text(
-                        printer.ready ? '${printer.connection == PrinterConnection.usb ? 'USB' : 'Bluetooth'} · ${printer.paper} mm paper' : 'Pair the printer in Android settings first, then choose it here.',
+                        printer.ready
+                            ? '${switch (printer.connection) { PrinterConnection.usb => 'USB', PrinterConnection.network => 'Network · ${printer.address}', _ => 'Bluetooth' }} · ${printer.paper} mm paper'
+                            : 'Choose a Bluetooth, USB or network receipt printer.',
                         style: TextStyle(color: pos.muted),
                       ),
                       trailing: Icon(Icons.chevron_right, color: pos.muted),
@@ -202,14 +204,61 @@ class _PrinterPicker extends ConsumerStatefulWidget {
 }
 
 class _PrinterPickerState extends ConsumerState<_PrinterPicker> {
-  late PrinterConnection _connection = ref.read(printerProvider).connection;
+  late PrinterConnection _connection = nativePrintingSupported ? ref.read(printerProvider).connection : PrinterConnection.network;
   List<PrinterDevice>? _devices;
   String? _error;
+  late final _ip = TextEditingController();
+  late final _port = TextEditingController(text: '$networkPrinterPort');
+  bool _testing = false;
 
   @override
   void initState() {
     super.initState();
+    final current = ref.read(printerProvider);
+    if (current.connection == PrinterConnection.network && current.ready) {
+      final (host, port) = parseNetworkAddress(current.address!);
+      _ip.text = host;
+      _port.text = '$port';
+    }
     _scan();
+  }
+
+  @override
+  void dispose() {
+    _ip.dispose();
+    _port.dispose();
+    super.dispose();
+  }
+
+  /// Saves the network printer; with [test], also prints a test receipt.
+  Future<void> _saveNetwork({bool test = false}) async {
+    final host = _ip.text.trim();
+    final port = int.tryParse(_port.text.trim()) ?? 0;
+    if (!RegExp(r'^[A-Za-z0-9.\-]+$').hasMatch(host) || port < 1 || port > 65535) {
+      setState(() => _error = 'Enter the printer\'s IP address (for example 192.168.18.200) and port (usually 9100).');
+      return;
+    }
+    final current = ref.read(printerProvider);
+    await ref.read(printerProvider.notifier).update(current.copyWith(connection: PrinterConnection.network, address: '$host:$port', name: 'Network printer $host'));
+    if (!test) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _testing = true;
+      _error = null;
+    });
+    try {
+      await ref.read(printerProvider.notifier).printTest();
+      if (mounted) {
+        Navigator.of(context).pop();
+        showMessage(context, 'Test receipt sent to $host.');
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = ApiException.from(error).message);
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
   }
 
   Future<void> _scan() async {
@@ -217,6 +266,10 @@ class _PrinterPickerState extends ConsumerState<_PrinterPicker> {
       _devices = null;
       _error = null;
     });
+    if (_connection == PrinterConnection.network) {
+      setState(() => _devices = const []);
+      return;
+    }
     try {
       final list = await ref.read(printerProvider.notifier).devices(_connection);
       if (mounted) setState(() => _devices = list);
@@ -229,9 +282,10 @@ class _PrinterPickerState extends ConsumerState<_PrinterPicker> {
   Widget build(BuildContext context) {
     final pos = Pos.of(context);
     final current = ref.watch(printerProvider);
+    final network = _connection == PrinterConnection.network;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -240,9 +294,12 @@ class _PrinterPickerState extends ConsumerState<_PrinterPicker> {
             const SizedBox(height: 12),
             SegmentedButton<PrinterConnection>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: PrinterConnection.bluetooth, label: Text('Bluetooth'), icon: Icon(Icons.bluetooth)),
-                ButtonSegment(value: PrinterConnection.usb, label: Text('USB'), icon: Icon(Icons.usb)),
+              segments: [
+                if (nativePrintingSupported) ...const [
+                  ButtonSegment(value: PrinterConnection.bluetooth, label: Text('Bluetooth'), icon: Icon(Icons.bluetooth)),
+                  ButtonSegment(value: PrinterConnection.usb, label: Text('USB'), icon: Icon(Icons.usb)),
+                ],
+                const ButtonSegment(value: PrinterConnection.network, label: Text('Network'), icon: Icon(Icons.lan_outlined)),
               ],
               selected: {_connection},
               onSelectionChanged: (v) {
@@ -251,9 +308,49 @@ class _PrinterPickerState extends ConsumerState<_PrinterPicker> {
               },
             ),
             const SizedBox(height: 12),
-            if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!, style: TextStyle(color: pos.danger))),
-            if (_devices == null && _error == null) const Padding(padding: EdgeInsets.all(20), child: LoadingView()),
-            if (_devices != null && _devices!.isEmpty)
+            if (network) ...[
+              Text(
+                'For a printer plugged into your network, like a Rongta or Epson with an Ethernet port. Its IP is on the self-test page (hold the feed button while turning it on). This device must be on the same network.',
+                style: TextStyle(color: pos.muted, height: 1.4),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextField(
+                      controller: _ip,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      autocorrect: false,
+                      decoration: const InputDecoration(labelText: 'Printer IP address', hintText: '192.168.18.200'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _port,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Port'),
+                    ),
+                  ),
+                ],
+              ),
+              if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: TextStyle(color: pos.danger, height: 1.35))),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: _testing ? null : () => _saveNetwork(test: true),
+                icon: _testing
+                    ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: pos.accentInk))
+                    : const Icon(Icons.receipt_long_outlined),
+                label: const Text('Save and print a test'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(onPressed: _testing ? null : () => _saveNetwork(), child: const Text('Save')),
+            ],
+            if (!network && _error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!, style: TextStyle(color: pos.danger))),
+            if (!network && _devices == null && _error == null) const Padding(padding: EdgeInsets.all(20), child: LoadingView()),
+            if (!network && _devices != null && _devices!.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
@@ -274,8 +371,10 @@ class _PrinterPickerState extends ConsumerState<_PrinterPicker> {
                   Navigator.of(context).pop();
                 },
               ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(onPressed: _scan, icon: const Icon(Icons.refresh), label: const Text('Look again')),
+            if (!network) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(onPressed: _scan, icon: const Icon(Icons.refresh), label: const Text('Look again')),
+            ],
           ],
         ),
       ),

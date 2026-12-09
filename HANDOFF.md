@@ -12,8 +12,9 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 
 | Area | State |
 | --- | --- |
-| Version | **1.0.1** (`pubspec.yaml` `1.0.1+2`, and `appVersion` in `lib/core/app_state.dart`). Built and signed: `build\app\outputs\flutter-apk\app-release.apk` (about 70 MB). |
-| Live | 1.0.0 was uploaded in Settings → Mobile app on `https://pos.devlynq.com` and installed on the owner's Android phone from `/app/android`. **1.0.1 may not be uploaded yet.** |
+| Version | **1.0.2** (`pubspec.yaml` `1.0.2+3`, and `appVersion` in `lib/core/app_state.dart`): adds network printers. Built and signed: `build\app\outputs\flutter-apk\app-release.apk` (about 70 MB). |
+| Live | 1.0.0 was uploaded in Settings → Mobile app on `https://pos.devlynq.com` and installed on the owner's Android phone from `/app/android`. **1.0.1 and 1.0.2 may not be uploaded yet.** |
+| Printer | The shop's printer is a **Rongta RP326**: ESC/POS, 80 mm, cutter, cash-drawer port, USB + serial + Ethernet. It shipped with fixed IP `10.1.100.130:9100`, but the shop Wi-Fi is `192.168.18.x` (router `192.168.18.1`). Its IP must be changed (for example to `192.168.18.200`) before the app can reach it. As of Dec 8 the real printer was not yet tested; the sending is tested against a stand-in printer. |
 | Signing | Permanent upload key `%USERPROFILE%\.devlynq\devlynq-pos-upload.jks`; its password is in `android/key.properties`, with a copy in `%USERPROFILE%\.devlynq\`. **Neither is in git.** Every update must use this key, or phones refuse to install it over the old app. The owner should keep a backup. |
 | Distribution | No Play Store for now: upload the APK in the store's **Settings → Mobile app → Android app**. Staff download it from `https://<store>/app/android`. Android's Play Protect asks to scan it the first time. |
 | Tested | Browser preview (sale, Today, Orders, data lists and forms, Settings, tablet, dark); Android emulator (link screen, icon); install from live on a real phone. |
@@ -41,6 +42,7 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 | `3f865eb` | Link screen redesign: the logo on a white tile over a soft blue wash. |
 | `f116174` | Version 1.0.1. |
 | (Dec 8) | `DEV_IP`: development builds can reach the local store from a real phone, not only the emulator. Made outside this Claude Code session and committed by Claude Code. |
+| (Dec 8) | Version 1.0.2: **Network printers** (Settings → Printer → Network: IP + port, Save and print a test), with `test/network_printing_test.dart`. |
 
 The first five came from the web POS repository's `mobile/` folder, history kept with `git subtree split`.
 

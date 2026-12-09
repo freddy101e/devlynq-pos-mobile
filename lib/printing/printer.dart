@@ -5,11 +5,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/api.dart';
 import '../core/app_state.dart';
+import 'network_send_stub.dart' if (dart.library.io) 'network_send_io.dart';
 
-/// Receipt printing to 58/80 mm ESC/POS printers over Bluetooth or USB (Android).
-/// The native side is MainActivity.kt + UsbPrinterBridge.kt, carried over from
-/// the original Mix & Sip app.
-enum PrinterConnection { bluetooth, usb }
+/// Receipt printing to 58/80 mm ESC/POS printers over Bluetooth or USB (Android,
+/// native side in MainActivity.kt + UsbPrinterBridge.kt, from the original Mix &
+/// Sip app) or over the network (any phone: the printer's IP, port 9100).
+enum PrinterConnection { bluetooth, usb, network }
+
+/// Default port for raw printing on network receipt printers.
+const networkPrinterPort = 9100;
+
+/// "10.1.100.130:9100" → (host, port). A bare IP gets port 9100.
+(String, int) parseNetworkAddress(String address) {
+  final text = address.trim();
+  final colon = text.lastIndexOf(':');
+  if (colon > 0) {
+    final port = int.tryParse(text.substring(colon + 1));
+    if (port != null) return (text.substring(0, colon), port);
+  }
+  return (text, networkPrinterPort);
+}
 
 class PrinterDevice {
   const PrinterDevice({required this.name, required this.address, this.note});
@@ -54,8 +69,11 @@ class PrinterSettings {
       );
 }
 
-/// Printing only works in the Android app (Bluetooth/USB need the native side).
-bool get printingSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+/// Printing works in the phone app (not the browser preview).
+bool get printingSupported => !kIsWeb;
+
+/// Bluetooth and USB printing need the Android native side.
+bool get nativePrintingSupported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 final printerProvider = NotifierProvider<PrinterController, PrinterSettings>(PrinterController.new);
 
@@ -71,7 +89,11 @@ class PrinterController extends Notifier<PrinterSettings> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     state = PrinterSettings(
-      connection: prefs.getString('printer.connection') == 'usb' ? PrinterConnection.usb : PrinterConnection.bluetooth,
+      connection: switch (prefs.getString('printer.connection')) {
+        'usb' => PrinterConnection.usb,
+        'network' => PrinterConnection.network,
+        _ => nativePrintingSupported ? PrinterConnection.bluetooth : PrinterConnection.network,
+      },
       address: prefs.getString('printer.address'),
       name: prefs.getString('printer.name'),
       paper: prefs.getInt('printer.paper') ?? 58,
@@ -99,7 +121,7 @@ class PrinterController extends Notifier<PrinterSettings> {
   }
 
   Future<List<PrinterDevice>> devices(PrinterConnection connection) async {
-    if (!printingSupported) return const [];
+    if (!nativePrintingSupported || connection == PrinterConnection.network) return const [];
     try {
       final list = await _channel.invokeListMethod<Object?>(connection == PrinterConnection.usb ? 'getUsbDevices' : 'getBondedDevices') ?? const [];
       return [
@@ -111,8 +133,18 @@ class PrinterController extends Notifier<PrinterSettings> {
   }
 
   Future<void> printLines(List<PrintLine> lines) async {
-    if (!printingSupported) throw ApiException('Printing works in the Android app.');
+    if (!printingSupported) throw ApiException('Printing works in the phone app.');
     if (!state.ready) throw ApiException('Choose a printer in Settings → Printer first.');
+    if (state.connection == PrinterConnection.network) {
+      final (host, port) = parseNetworkAddress(state.address!);
+      try {
+        await sendToNetworkPrinter(host, port, EscPos.encode(lines));
+      } on NetworkPrintException catch (error) {
+        throw ApiException(error.message);
+      }
+      return;
+    }
+    if (!nativePrintingSupported) throw ApiException('Bluetooth and USB printing work in the Android app. Use a network printer on this device.');
     try {
       await _channel.invokeMethod<void>(state.connection == PrinterConnection.usb ? 'printUsbBytes' : 'printBytes', {
         'address': state.address,
