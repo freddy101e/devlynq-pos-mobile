@@ -40,6 +40,7 @@ The app calls `GET /api/mobile/v1/store` and shows the store's name and logo to 
 
 Receipts print to 58 mm or 80 mm ESC/POS printers three ways:
 - **Bluetooth and USB** (Android only). The native code is `android/app/src/main/kotlin/com/devlynq/devlynq_pos/MainActivity.kt` and `UsbPrinterBridge.kt`, carried over from the original Mix & Sip app.
+- USB lists only devices that look like printers: printer class first, then USB serial (CDC-ACM), then vendor-specific "possible printer" devices. Network adapters, hubs, storage and input devices are skipped. If none is found, the error lists what Android sees.
 - **Network** (any phone, since 1.0.2). The app opens the printer's IP on port 9100 and sends the bytes (`lib/printing/network_send_io.dart`). Use it for printers with an Ethernet port, such as the Rongta RP326 (ESC/POS, 80 mm, cutter, cash-drawer port).
   - The phone must be on the same network as the printer.
   - A new printer often ships with a fixed IP from another network (the RP326 came as `10.1.100.130`). Set its IP to the shop's network first with the maker's tool, and check it on the self-test page (hold Feed while turning it on).
