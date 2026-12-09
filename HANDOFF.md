@@ -13,12 +13,12 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 | Area | State |
 | --- | --- |
 | Version | **1.0.3** (`pubspec.yaml` `1.0.3+4`, and `appVersion` in `lib/core/app_state.dart`): network printers (1.0.2) and USB printer fixes (1.0.3). Built and signed: `build\app\outputs\flutter-apk\app-release.apk` (about 70 MB). |
-| Live | 1.0.0 was uploaded in Settings → Mobile app on `https://pos.devlynq.com` and installed on the owner's Android phone from `/app/android`. **Check which version is uploaded; 1.0.3 is the latest build.** |
-| Printer | The shop's printer is a **Rongta RP326**: ESC/POS, 80 mm, cutter, cash-drawer port, USB + serial + Ethernet. It shipped at `10.1.100.130`. On Dec 8 it was moved (its web page → Configure Interface) to **`192.168.18.200:9100`** on the shop network (`192.168.18.x`, router `192.168.18.1`), DHCP off, cabled to the router. **Tested Dec 8 and working:** a sample receipt, and a real sale's receipt printed automatically from the app on the emulator (order 261208-001, local store). USB on the owner's phone (Dec 8, 1.0.2) picked a USB network adapter by mistake and the permission prompt got stuck; both fixed in 1.0.3, not yet retested on the real printer. Still to check: network printing from a real phone on the shop Wi-Fi. |
+| Live | The app is installed on the owner's device and in use (Dec 8, 1.0.3 tested on it). Earlier, 1.0.0 was uploaded in Settings → Mobile app on `https://pos.devlynq.com`. **Check that 1.0.3 is the APK uploaded there**, so staff get it from `/app/android`. |
+| Printer | The shop's printer is a **Rongta RP326**: ESC/POS, 80 mm, cutter, cash-drawer port, USB + serial + Ethernet. It shipped at `10.1.100.130`. On Dec 8 it was moved (its web page → Configure Interface) to **`192.168.18.200:9100`** on the shop network (`192.168.18.x`, router `192.168.18.1`), DHCP off, cabled to the router. **Tested Dec 8 and working:** a sample receipt, and a real sale's receipt printed automatically from the app on the emulator (order 261208-001, local store). **USB works on the owner's device with 1.0.3** (Dec 8; with 1.0.2 it picked a USB network adapter and the permission prompt got stuck). Cable: USB-A to USB-B printer cable plus a USB-C OTG adapter. Still to check: network printing from a real phone on the shop Wi-Fi. |
 | Signing | Permanent upload key `%USERPROFILE%\.devlynq\devlynq-pos-upload.jks`; its password is in `android/key.properties`, with a copy in `%USERPROFILE%\.devlynq\`. **Neither is in git.** Every update must use this key, or phones refuse to install it over the old app. The owner should keep a backup. |
 | Distribution | No Play Store for now: upload the APK in the store's **Settings → Mobile app → Android app**. Staff download it from `https://<store>/app/android`. Android's Play Protect asks to scan it the first time. |
-| Tested | Browser preview (sale, Today, Orders, data lists and forms, Settings, tablet, dark); Android emulator (link screen, icon); install from live on a real phone. |
-| Not tested yet | A full sale on a real phone, the camera barcode and QR scan on a real phone, a Bluetooth/USB receipt printer, iOS. |
+| Tested | Browser preview (sale, Today, Orders, data lists and forms, Settings, tablet, dark); Android emulator (link screen, icon, network printing to the Rongta, auto-print after a sale); install from live on a real phone; USB printing to the Rongta on a real device. |
+| Not tested yet | A full sale on a real phone, the camera barcode and QR scan on a real phone, Bluetooth printing, iOS. |
 
 ## 2. What the app is
 
@@ -49,13 +49,14 @@ The first five came from the web POS repository's `mobile/` folder, history kept
 
 ## 4. Pending (priority order)
 
-1. **Upload 1.0.1** on live (Settings → Mobile app, version `1.0.1`).
-2. **Real-phone test:** link by QR, sign in, a sale, the camera barcode scan, a Bluetooth and a USB receipt printer, reprint, hold and open order.
-3. **Drink add-ons and modifiers.** Once they exist on the server (web HANDOFF §5, item 1), the POS needs a picker for them.
-4. **Offline queue** (take orders without internet). Not started.
-5. **iOS build:** it needs a Mac. Bluetooth printing needs a different plugin there; USB isn't possible.
-6. **Play Store:** only if wanted later. It needs a store listing, privacy policy and screenshots.
-7. **Known limits:**
+1. **Make sure 1.0.3 is uploaded** on live (Settings → Mobile app, version `1.0.3`).
+2. **Real-phone test:** link by QR, a sale, the camera barcode scan, a Bluetooth printer, reprint, hold and open order.
+3. **Cash drawer:** the Rongta has a drawer port. Add "open the drawer after cash sales" (ESC/POS `ESC p`) once a drawer is connected.
+4. **Drink add-ons and modifiers.** Once they exist on the server (web HANDOFF §5, item 1), the POS needs a picker for them.
+5. **Offline queue** (take orders without internet). Not started.
+6. **iOS build:** it needs a Mac. Bluetooth printing needs a different plugin there; USB isn't possible.
+7. **Play Store:** only if wanted later. It needs a store listing, privacy policy and screenshots.
+8. **Known limits:**
    - products, procurements and users are edited on the website only;
    - photos don't show in the browser preview (CORS on `/storage`);
    - the first request after the local WAMP starts takes ~30 s.
