@@ -52,7 +52,7 @@ class StoreMark extends StatelessWidget {
         width: size,
         height: size,
         color: pos.panel,
-        child: Image.network(logo!, headers: devHeaders, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback),
+        child: Image.network(devUrl(logo!), headers: devHeaders, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback),
       ),
     );
   }

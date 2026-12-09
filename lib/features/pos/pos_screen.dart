@@ -445,7 +445,7 @@ class _ProductTile extends ConsumerWidget {
                   children: [
                     if (product.image != null)
                       Image.network(headers: devHeaders,
-                        product.image!,
+                        devUrl(product.image!),
                         fit: BoxFit.cover,
                         // The small sticker sits on the photo only once it shows; a missing
                         // photo falls back to the large sticker alone.

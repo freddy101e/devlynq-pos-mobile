@@ -56,12 +56,14 @@ flutter run                      # a connected Android phone or emulator
 flutter build apk --release      # Android package in build\app\outputs\flutter-apk\
 ```
 
-- **Android emulator against the local store** (WAMP must be running):
+- **Against the local store** (WAMP must be running; development builds only):
   1. Build with `--dart-define=DEV_HOST=mixsip-studio.test`, for example `flutter run --dart-define=DEV_HOST=mixsip-studio.test`. In Android Studio, add that to the run configuration's "Additional run args".
-  2. In the app, link the address `10.0.2.2`, which is the emulator's name for the PC.
+  2. In the app, link `mixsip-studio.test` (or `10.0.2.2`).
 
-  The app then asks Apache for the `mixsip-studio.test` site by name. The first request after WAMP starts can take ~30 s.
-- **Local testing on a phone:** debug builds allow `http://` (see `android/app/src/debug/AndroidManifest.xml`), so a phone on the same network can link to the PC's address. Release builds need `https`.
+  Requests to that site, and its product photos and logo, go to `DEV_IP`, with the Host header still naming the site. `DEV_IP` defaults to `10.0.2.2`, the emulator's name for the PC.
+  - **On a real phone on the same Wi-Fi,** also pass `--dart-define=DEV_IP=<the PC's network address>`. WAMP only accepts the PC itself (`Require local`) until that site's settings allow the local network.
+  - The first request after WAMP starts can take ~30 s.
+- **Plain http:** debug builds allow it (see `android/app/src/debug/AndroidManifest.xml`); release builds need `https`.
 - **Browser preview (no printing or camera):** `flutter build web`, then serve `build/web`.
   - For a preview that starts signed in, build with `--dart-define-from-file=<file>` holding `PREVIEW_STORE` and `PREVIEW_TOKEN`, a token from a `mobile:` sign-in.
   - Never commit that file or the built output.

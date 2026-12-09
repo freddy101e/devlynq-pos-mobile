@@ -1,6 +1,6 @@
 # DevLynq POS mobile app — Handoff (pick up here)
 
-**Last updated:** December 1, 2026, by Claude Code.
+**Last updated:** December 8, 2026, by Claude Code.
 **Repository:** `https://github.com/freddy101e/devlynq-pos-mobile`, branch `main`. Locally it is checked out at `C:\wamp64\www\mixsip-studio\mobile`, inside the web POS folder, which ignores it.
 **Read with:** `README.md` (screens, printing, build and release steps). For the server side, see the web POS repository's `HANDOFF.md`, `DEVLYNQ_POS_GUIDE.md` and `docs/MOBILE_APP_PLAN.md`, one folder up.
 
@@ -40,6 +40,7 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 | `f57d708` | DevLynq logo as the app icon (Android, iOS, web) and on the Link and launch screens. |
 | `3f865eb` | Link screen redesign: the logo on a white tile over a soft blue wash. |
 | `f116174` | Version 1.0.1. |
+| (Dec 8) | `DEV_IP`: development builds can reach the local store from a real phone, not only the emulator. Made outside this Claude Code session and committed by Claude Code. |
 
 The first five came from the web POS repository's `mobile/` folder, history kept with `git subtree split`.
 

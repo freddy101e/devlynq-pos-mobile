@@ -59,12 +59,28 @@ class ApiException implements Exception {
 const devHost = String.fromEnvironment('DEV_HOST');
 const devHeaders = devHost == '' ? <String, String>{} : <String, String>{'Host': devHost};
 
+/// Development only: the address that reaches the DEV_HOST site from the device.
+/// An Android emulator sees the PC as 10.0.2.2; a phone on the same network
+/// needs `--dart-define=DEV_IP=<the PC's address>`.
+const devIp = String.fromEnvironment('DEV_IP', defaultValue: '10.0.2.2');
+
+/// Development only: sends an address on DEV_HOST (for example a store linked
+/// as "mixsip-studio.test") to DEV_IP, because the device can't resolve local
+/// .test names. The Host header still names the site. Other addresses, and
+/// builds without DEV_HOST, are unchanged.
+String devUrl(String url) {
+  if (devHost == '') return url;
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.host.toLowerCase() != devHost.toLowerCase()) return url;
+  return uri.replace(host: devIp).toString();
+}
+
 /// One client per linked store. The base address is the store's own address.
 class Api {
   Api(String storeUrl, {String? token, void Function()? onSignedOut})
       : dio = Dio(
           BaseOptions(
-            baseUrl: '${storeUrl.replaceAll(RegExp(r'/+$'), '')}/api/mobile/v1/',
+            baseUrl: devUrl('${storeUrl.replaceAll(RegExp(r'/+$'), '')}/api/mobile/v1/'),
             connectTimeout: const Duration(seconds: 12),
             receiveTimeout: const Duration(seconds: 25),
             headers: {
