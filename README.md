@@ -28,7 +28,7 @@ The app calls `GET /api/mobile/v1/store` and shows the store's name and logo to 
 | --- | --- | --- |
 | POS | Categories with stickers, search, camera barcode scan, sizes, cart, customer, hold, pay (cash/card/split, change), receipt | `devlynq.create.orders` |
 | Today | Sales today vs yesterday, orders, average, open orders, sales by hour, top products, payments | `read.dashboard` |
-| Orders | Filters, search, details, take payment, open in POS, print, void | an orders read permission |
+| Orders | Filters, search, details, edit history, take payment, open in POS, print, void | an orders read permission |
 | Cash register | Open, cash in/out, close with count | `devlynq.use.registers` (registers on) |
 | My shift | Clock in/out and breaks, own person only | `devlynq.team.clock` |
 | Reports | Sales by category, payments, low stock | report permissions |

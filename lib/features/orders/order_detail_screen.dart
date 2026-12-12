@@ -9,6 +9,7 @@ import '../../widgets/common.dart';
 import '../pos/open_orders_sheet.dart';
 import '../pos/pos_actions.dart';
 import '../pos/pos_screen.dart';
+import 'order_history.dart';
 import 'orders_screen.dart';
 
 final orderDetailProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, int>((ref, id) async {
@@ -36,6 +37,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       _changed = true;
       ref.read(salesVersionProvider.notifier).bump();
       ref.invalidate(orderDetailProvider(widget.orderId));
+      ref.invalidate(orderHistoryProvider(widget.orderId));
       if (mounted) showMessage(context, done);
     } catch (error) {
       if (mounted) showMessage(context, errorText(error));
@@ -83,7 +85,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         appBar: AppBar(title: Text(data.value?['code']?.toString() ?? 'Order')),
         body: data.when(
           loading: () => const LoadingView(),
-          error: (e, _) => MessageView.error(e, onRetry: () => ref.invalidate(orderDetailProvider(widget.orderId))),
+          error: (e, _) => MessageView.error(e, onRetry: () {
+            ref.invalidate(orderDetailProvider(widget.orderId));
+            ref.invalidate(orderHistoryProvider(widget.orderId));
+          }),
           data: (o) {
             final due = toDouble(o['due']);
             final products = [for (final p in (o['products'] as List? ?? const [])) Map<String, dynamic>.from(p as Map)];
@@ -188,6 +193,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                       if (toDouble(o['change']) > 0) ValueRow(label: 'Change given', value: money.format(toDouble(o['change']))),
                     ],
                   ),
+                OrderHistorySection(orderId: widget.orderId),
               ],
             );
           },

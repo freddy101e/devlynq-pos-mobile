@@ -1,6 +1,6 @@
 # DevLynq POS mobile app — Handoff (pick up here)
 
-**Last updated:** December 8, 2026, by Claude Code.
+**Last updated:** December 11, 2026, by Claude Code.
 **Repository:** `https://github.com/freddy101e/devlynq-pos-mobile`, branch `main`. Locally it is checked out at `C:\wamp64\www\mixsip-studio\mobile`, inside the web POS folder, which ignores it.
 **Read with:** `README.md` (screens, printing, build and release steps). For the server side, see the web POS repository's `HANDOFF.md`, `DEVLYNQ_POS_GUIDE.md` and `docs/MOBILE_APP_PLAN.md`, one folder up.
 
@@ -17,7 +17,8 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 | Printer | The shop's printer is a **Rongta RP326**: ESC/POS, 80 mm, cutter, cash-drawer port, USB + serial + Ethernet. It shipped at `10.1.100.130`. On Dec 8 it was moved (its web page → Configure Interface) to **`192.168.18.200:9100`** on the shop network (`192.168.18.x`, router `192.168.18.1`), DHCP off, cabled to the router. **Tested Dec 8 and working:** a sample receipt, and a real sale's receipt printed automatically from the app on the emulator (order 261208-001, local store). **USB works on the owner's device with 1.0.3** (Dec 8; with 1.0.2 it picked a USB network adapter and the permission prompt got stuck). Cable: USB-A to USB-B printer cable plus a USB-C OTG adapter. Still to check: network printing from a real phone on the shop Wi-Fi. |
 | Signing | Permanent upload key `%USERPROFILE%\.devlynq\devlynq-pos-upload.jks`; its password is in `android/key.properties`, with a copy in `%USERPROFILE%\.devlynq\`. **Neither is in git.** Every update must use this key, or phones refuse to install it over the old app. The owner should keep a backup. |
 | Distribution | No Play Store for now: upload the APK in the store's **Settings → Mobile app → Android app**. Staff download it from `https://<store>/app/android`. Android's Play Protect asks to scan it the first time. |
-| Tested | Browser preview (sale, Today, Orders, data lists and forms, Settings, tablet, dark); Android emulator (link screen, icon, network printing to the Rongta, auto-print after a sale); install from live on a real phone; USB printing to the Rongta on a real device. |
+| Unreleased on `main` | **Order edit history** (Dec 11): not in any APK yet; it ships with the next version. |
+| Tested | Browser preview (sale, Today, Orders, order edit history, data lists and forms, Settings, tablet, dark); Android emulator (link screen, icon, network printing to the Rongta, auto-print after a sale); install from live on a real phone; USB printing to the Rongta on a real device. |
 | Not tested yet | A full sale on a real phone, the camera barcode and QR scan on a real phone, Bluetooth printing, iOS. |
 
 ## 2. What the app is
@@ -44,12 +45,13 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 | (Dec 8) | `DEV_IP`: development builds can reach the local store from a real phone, not only the emulator. Made outside this Claude Code session and committed by Claude Code. |
 | (Dec 8) | Version 1.0.2: **Network printers** (Settings → Printer → Network: IP + port, Save and print a test), with `test/network_printing_test.dart`. |
 | (Dec 8) | Version 1.0.3: **USB printer fixes** in `UsbPrinterBridge.kt`. (1) The USB permission request is now mutable on Android 12+, so the answer reaches the app (it was stuck on "already in progress"). A prompt left unanswered stops blocking after 30 s. (2) Network adapters, hubs, storage and input devices are no longer listed as printers; printer-class devices are listed first; USB serial (CDC-ACM) printers are supported. |
+| (Dec 11) | **Order edit history** on the order screen (`lib/features/orders/order_history.dart`). It reads `GET /api/mobile/v1/orders/{id}/history` (added to the web POS the same day). An "Edit history" row ("Edited 2 times · Last edit …") shows only when the order has edits; it opens a screen with each edit (number, time, who, Web/App/System), its changes worded like the web's History tab (added, removed, quantity, price, customer/type/name/discount/coupons/shipping/taxes/total), and the items before and after. Covered by `test/order_history_test.dart`. Checked in the browser preview against the local store with two test edits, removed afterwards. Not in an APK yet; no version bump. |
 
 The first five came from the web POS repository's `mobile/` folder, history kept with `git subtree split`.
 
 ## 4. Pending (priority order)
 
-1. **Make sure 1.0.3 is uploaded** on live (Settings → Mobile app, version `1.0.3`).
+1. **Make sure 1.0.3 is uploaded** on live (Settings → Mobile app, version `1.0.3`). Order edit history (Dec 11) needs the next version (1.0.4) to reach phones, once the owner asks for a release; the live server must also have the web POS's order edit history deployed first.
 2. **Real-phone test:** link by QR, a sale, the camera barcode scan, a Bluetooth printer, reprint, hold and open order.
 3. **Cash drawer:** the Rongta has a drawer port. Add "open the drawer after cash sales" (ESC/POS `ESC p`) once a drawer is connected.
 4. **Drink add-ons and modifiers.** Once they exist on the server (web HANDOFF §5, item 1), the POS needs a picker for them.
