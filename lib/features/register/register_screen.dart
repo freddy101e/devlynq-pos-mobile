@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import 'cash_count.dart';
+import 'close_register_screen.dart';
 
 final registersProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
@@ -38,23 +39,34 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     double? expected,
   }) async {
     final denominations = ref.read(appProvider).session!.cashDenominations;
-    final input = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => count
-          ? CashCountSheet(
-              title: title,
-              note: note,
-              denominations: denominations,
-              expected: expected,
-            )
-          : _AmountSheet(
-              title: title,
-              amountLabel: amountLabel,
-              note: note,
-              suggested: suggested,
+    // Closing has its own screen: the expected cash, how it adds up, then the count.
+    final input = action == 'close'
+        ? await Navigator.of(context).push<Map<String, dynamic>>(
+            MaterialPageRoute(
+              builder: (_) => CloseRegisterScreen(
+                registerId: registerId,
+                name: title,
+                balance: expected ?? 0,
+              ),
             ),
-    );
+          )
+        : await showModalBottomSheet<Map<String, dynamic>>(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => count
+                ? CashCountSheet(
+                    title: title,
+                    note: note,
+                    denominations: denominations,
+                    expected: expected,
+                  )
+                : _AmountSheet(
+                    title: title,
+                    amountLabel: amountLabel,
+                    note: note,
+                    suggested: suggested,
+                  ),
+          );
     if (input == null) return;
     setState(() => _busy = true);
     try {
@@ -210,10 +222,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   : () => _action(
                       'close',
                       toInt(open['id'])!,
-                      title: 'Close the register',
+                      title: open['name']?.toString() ?? 'register',
                       amountLabel: 'Cash counted in the drawer',
-                      note:
-                          'Count each bill and coin in the drawer. The store compares it with the expected cash.',
                       count: true,
                       expected: toDouble(open['balance']),
                     ),

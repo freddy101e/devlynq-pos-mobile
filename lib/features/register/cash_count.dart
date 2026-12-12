@@ -21,6 +21,83 @@ double cashCountTotal(Map<double, int> quantities) {
   return cents / 100;
 }
 
+/// How many of each bill and coin the fields hold (empty = 0).
+Map<double, int> countQuantities(Map<double, TextEditingController> fields) => {
+  for (final e in fields.entries) e.key: int.tryParse(e.value.text) ?? 0,
+};
+
+/// What a count sends to the server: the rows counted, and their total for older servers.
+Map<String, dynamic> countRequest(Map<double, int> quantities, String description) => {
+  'counts': [
+    for (final e in quantities.entries)
+      if (e.value > 0) {'value': e.key, 'quantity': e.value},
+  ],
+  'amount': cashCountTotal(quantities),
+  'description': description.trim(),
+};
+
+/// One row per bill and coin: the label, how many, and the row amount. Keys `count-<value>`.
+class CashCountFields extends ConsumerWidget {
+  const CashCountFields({super.key, required this.fields, required this.onChanged});
+
+  final Map<double, TextEditingController> fields;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pos = Pos.of(context);
+    final money = ref.watch(currencyProvider);
+    final quantities = countQuantities(fields);
+    final heading = TextStyle(color: pos.muted, fontSize: 12, fontWeight: FontWeight.w600);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            SizedBox(width: 64, child: Text('Bill / coin', style: heading)),
+            const SizedBox(width: 12),
+            Expanded(child: Text('How many', style: heading)),
+            Text('Amount', style: heading),
+          ],
+        ),
+        for (final d in fields.keys)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 64,
+                  child: Text(denominationLabel(d, money), style: TextStyle(fontWeight: FontWeight.w700, color: pos.ink, fontFeatures: tabular)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    key: ValueKey('count-$d'),
+                    controller: fields[d],
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) => onChanged(),
+                    style: const TextStyle(fontFeatures: tabular, fontWeight: FontWeight.w600),
+                    decoration: const InputDecoration(hintText: '0', isDense: true),
+                  ),
+                ),
+                SizedBox(
+                  width: 96,
+                  child: Text(
+                    money.format(cashCountTotal({d: quantities[d] ?? 0})),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: (quantities[d] ?? 0) > 0 ? pos.ink : pos.muted, fontFeatures: tabular),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Open or close a till by counting each bill and coin, one row each, like the web POS.
 /// Pops `{counts: [{value, quantity}], amount, description}`.
 class CashCountSheet extends ConsumerStatefulWidget {
@@ -50,7 +127,7 @@ class _CashCountSheetState extends ConsumerState<CashCountSheet> {
     super.dispose();
   }
 
-  Map<double, int> get _quantities => {for (final e in _fields.entries) e.key: int.tryParse(e.value.text) ?? 0};
+  Map<double, int> get _quantities => countQuantities(_fields);
 
   @override
   Widget build(BuildContext context) {
@@ -77,64 +154,7 @@ class _CashCountSheetState extends ConsumerState<CashCountSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 64,
-                          child: Text(
-                            'Bill / coin',
-                            style: TextStyle(color: pos.muted, fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'How many',
-                            style: TextStyle(color: pos.muted, fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Text(
-                          'Amount',
-                          style: TextStyle(color: pos.muted, fontSize: 12, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                    for (final d in widget.denominations)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 64,
-                              child: Text(
-                                denominationLabel(d, money),
-                                style: TextStyle(fontWeight: FontWeight.w700, color: pos.ink, fontFeatures: tabular),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextField(
-                                key: ValueKey('count-$d'),
-                                controller: _fields[d],
-                                keyboardType: TextInputType.number,
-                                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
-                                textInputAction: TextInputAction.next,
-                                onChanged: (_) => setState(() {}),
-                                style: const TextStyle(fontFeatures: tabular, fontWeight: FontWeight.w600),
-                                decoration: const InputDecoration(hintText: '0', isDense: true),
-                              ),
-                            ),
-                            SizedBox(
-                              width: 96,
-                              child: Text(
-                                money.format(cashCountTotal({d: quantities[d] ?? 0})),
-                                textAlign: TextAlign.right,
-                                style: TextStyle(color: (quantities[d] ?? 0) > 0 ? pos.ink : pos.muted, fontFeatures: tabular),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    CashCountFields(fields: _fields, onChanged: () => setState(() {})),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _description,
@@ -178,15 +198,7 @@ class _CashCountSheetState extends ConsumerState<CashCountSheet> {
             ],
             const SizedBox(height: 14),
             FilledButton(
-              onPressed: () => Navigator.of(context).pop({
-                'counts': [
-                  for (final e in quantities.entries)
-                    if (e.value > 0) {'value': e.key, 'quantity': e.value},
-                ],
-                // Older servers read only the amount; newer ones work it out from the counts.
-                'amount': total,
-                'description': _description.text.trim(),
-              }),
+              onPressed: () => Navigator.of(context).pop(countRequest(quantities, _description.text)),
               child: Text('Save ${money.format(total)}'),
             ),
           ],

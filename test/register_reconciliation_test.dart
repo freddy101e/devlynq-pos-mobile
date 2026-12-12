@@ -2,6 +2,7 @@ import 'package:devlynq_pos/core/api.dart';
 import 'package:devlynq_pos/core/app_state.dart';
 import 'package:devlynq_pos/core/models.dart';
 import 'package:devlynq_pos/core/theme.dart';
+import 'package:devlynq_pos/features/register/close_register_screen.dart';
 import 'package:devlynq_pos/features/register/register_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +31,48 @@ class RegisterApi extends Api {
   RegisterApi() : super('https://example.test');
   final calls = <String>[];
   final bodies = <Object?>[];
+
+  /// Opening $50 + cash sales $25 − change $5 + cash in $10 − cash out $20 = $60; $30 on card.
+  static const summary = {
+    'register': {'id': 1, 'name': 'Till 1'},
+    'opened_at': '2026-12-12T09:00:00-06:00',
+    'opened_by': 'cashier',
+    'opening_counts': null,
+    'cash': {'opening': 50, 'sales': 25, 'change': 5, 'refunds': 0, 'cash_in': 10, 'cash_out': 20, 'expected': 60, 'other': 0},
+    'payments': [
+      {'label': 'Cash', 'identifier': 'cash-payment', 'is_cash': true, 'count': 1, 'net': 20, 'entries': []},
+      {
+        'label': 'Bank Transfer',
+        'identifier': 'bank-payment',
+        'is_cash': false,
+        'count': 1,
+        'net': 30,
+        'entries': [
+          {'type': 'payment', 'value': 30, 'order': '261212-002', 'at': '2026-12-12T10:00:00-06:00', 'by': 'cashier'},
+        ],
+      },
+    ],
+    'not_in_drawer': 30,
+    'sales_total': 50,
+    'orders': 2,
+    'cash_ins': [
+      {'type': 'cash_in', 'value': 10, 'description': 'Float top-up', 'at': '2026-12-12T09:30:00-06:00', 'by': 'cashier'},
+    ],
+    'cash_outs': [
+      {'type': 'cash_out', 'value': 20, 'description': 'Ice and cups', 'at': '2026-12-12T11:00:00-06:00', 'by': 'cashier'},
+    ],
+    'cash_sales': [
+      {'type': 'payment', 'value': 25, 'order': '261212-001', 'at': '2026-12-12T09:45:00-06:00', 'by': 'cashier'},
+      {'type': 'change', 'value': 5, 'order': '261212-001', 'at': '2026-12-12T09:45:00-06:00', 'by': 'cashier'},
+    ],
+  };
+
+  @override
+  Future<T> get<T>(String path, {Map<String, dynamic>? query}) async {
+    calls.add(path);
+    return summary as T;
+  }
+
   @override
   Future<T> post<T>(String path, [Object? data]) async {
     calls.add(path);
@@ -44,22 +87,16 @@ class RegisterApi extends Api {
 }
 
 void main() {
-  testWidgets('closing a register displays expected, counted and shortage', (
-    tester,
-  ) async {
+  testWidgets('closing a register shows how the drawer adds up, then counts it', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
     final api = RegisterApi();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          apiProvider.overrideWithValue(api),
-          appProvider.overrideWith(RegisterApp.new),
-        ],
+        overrides: [apiProvider.overrideWithValue(api), appProvider.overrideWith(RegisterApp.new)],
         child: MaterialApp(
-          theme: buildTheme(
-            palette: StorePalette.defaultLight,
-            brightness: Brightness.light,
-            radius: 12,
-          ),
+          theme: buildTheme(palette: StorePalette.defaultLight, brightness: Brightness.light, radius: 12),
           home: const RegisterScreen(),
         ),
       ),
@@ -67,19 +104,41 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close the register'));
     await tester.pumpAndSettle();
-    // Count $58 by bills and coins: 1 ├ù $50, 1 ├ù $5, 1 ├ù $2, 1 ├ù $1.
+
+    // The breakdown, totals first.
+    expect(api.calls, ['registers/1/closing-summary']);
+    expect(find.text('Close Till 1'), findsOneWidget);
+    expect(find.text('Cash that should be in the drawer'), findsOneWidget);
+    expect(find.text(r'+ $25.00'), findsOneWidget);
+    expect(find.text(r'− $5.00'), findsOneWidget);
+    expect(find.text(r'+ $10.00'), findsOneWidget);
+    expect(find.text(r'− $20.00'), findsOneWidget);
+    expect(find.text('Expected in the drawer'), findsOneWidget);
+    expect(find.text('Ice and cups'), findsNothing);
+
+    // Cash out opens to show what was taken out.
+    await tester.tap(find.text('Cash out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ice and cups'), findsOneWidget);
+
+    // Card and transfer are listed apart.
+    final list = find.descendant(of: find.byType(CloseRegisterScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('Bank Transfer'), 200, scrollable: list);
+    expect(find.text('Not in the drawer'), findsOneWidget);
+
+    // Count $58 by bills and coins: 1 × $50, 1 × $5, 1 × $2, 1 × $1.
     for (final value in ['50.0', '5.0', '2.0', '1.0']) {
       final field = find.byKey(ValueKey('count-$value'));
-      await tester.ensureVisible(field);
+      await tester.scrollUntilVisible(field, 200, scrollable: list);
       await tester.enterText(field, '1');
     }
     await tester.pump();
+    expect(find.text(r'Counted $58.00'), findsOneWidget);
     expect(find.text(r'$2.00 short'), findsOneWidget);
-    final save = find.text(r'Save $58.00');
-    await tester.ensureVisible(save);
-    await tester.tap(save);
+    await tester.tap(find.byKey(const ValueKey('close-register')));
     await tester.pumpAndSettle();
-    expect(api.calls, ['registers/close/1']);
+
+    expect(api.calls.last, 'registers/close/1');
     final body = api.bodies.single as Map;
     expect(body['amount'], 58);
     expect(body['counts'], [
@@ -90,10 +149,32 @@ void main() {
     ]);
     expect(find.text('Expected cash'), findsOneWidget);
     expect(find.text('Counted cash'), findsOneWidget);
-    expect(find.text('Over / short'), findsOneWidget);
-    expect(find.text(r'$58.00'), findsOneWidget);
     expect(find.text(r'$2.00 short'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-}
 
+  testWidgets('closing with nothing counted asks first', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final api = RegisterApi();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiProvider.overrideWithValue(api), appProvider.overrideWith(RegisterApp.new)],
+        child: MaterialApp(
+          theme: buildTheme(palette: StorePalette.defaultLight, brightness: Brightness.light, radius: 12),
+          home: const RegisterScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close the register'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('close-register')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing counted'), findsOneWidget);
+    await tester.tap(find.text('Keep counting'));
+    await tester.pumpAndSettle();
+    expect(api.bodies, isEmpty);
+  });
+}
