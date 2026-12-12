@@ -1,6 +1,6 @@
 # DevLynq POS mobile app — Handoff (pick up here)
 
-**Last updated:** December 12, 2026, by Claude Code (till counts by bills and coins, daily cash counts, full-screen closing with the cash breakdown).
+**Last updated:** December 12, 2026, by Claude Code (**1.0.4 released and live**; till counts by bills and coins, daily cash counts, full-screen closing with the cash breakdown).
 **Repository:** `https://github.com/freddy101e/devlynq-pos-mobile`, branch `main`. Locally it is checked out at `C:\wamp64\www\mixsip-studio\mobile`, inside the web POS folder, which ignores it.
 **Read with:** `README.md` (screens, printing, build and release steps). For the server side, see the web POS repository's `HANDOFF.md`, `DEVLYNQ_POS_GUIDE.md` and `docs/MOBILE_APP_PLAN.md`, one folder up.
 
@@ -12,12 +12,12 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 
 | Area | State |
 | --- | --- |
-| Version | **1.0.3** (`pubspec.yaml` `1.0.3+4`, and `appVersion` in `lib/core/app_state.dart`): network printers (1.0.2) and USB printer fixes (1.0.3). Built and signed: `build\app\outputs\flutter-apk\app-release.apk` (about 70 MB). |
-| Live | The app is installed on the owner's device and in use (Dec 8, 1.0.3 tested on it). Earlier, 1.0.0 was uploaded in Settings → Mobile app on `https://pos.devlynq.com`. **Check that 1.0.3 is the APK uploaded there**, so staff get it from `/app/android`. |
+| Version | **1.0.4** (`pubspec.yaml` `1.0.4+5`, and `appVersion` in `lib/core/app_state.dart`), released Dec 12: everything from Dec 11–12 (order edit history, store clock, paid date, edited marker, sales by payment date, order-screen redesign, returns/installments, transaction receipts, raster logos, till counts by bills and coins, daily cash counts, full-screen closing). Signed with the permanent key (`CN=DevLynq POS`, cert SHA-256 `fd23dfb8…91dbb3`); analyzer clean, 33 tests pass. |
+| Live | **1.0.4 is the APK on `https://pos.devlynq.com` (Dec 12)**: staff get it from `/app/android` (file `DevLynq-POS-1.0.4.apk`, SHA-256 `f8b07f42…a7f76142`). Uploaded over SSH into `storage/app/private/mobile/` with its `.json` (same result as Settings → Mobile app). The 1.0.3 APK is kept in `~/backups` on the server. The live web server has the matching API (deployed the same day). The owner's phone still runs 1.0.3 until updated from `/app/android`. |
 | Printer | The shop's printer is a **Rongta RP326**: ESC/POS, 80 mm, cutter, cash-drawer port, USB + serial + Ethernet. It shipped at `10.1.100.130`. On Dec 8 it was moved (its web page → Configure Interface) to **`192.168.18.200:9100`** on the shop network (`192.168.18.x`, router `192.168.18.1`), DHCP off, cabled to the router. **Tested Dec 8 and working:** a sample receipt, and a real sale's receipt printed automatically from the app on the emulator (order 261208-001, local store). **USB works on the owner's device with 1.0.3** (Dec 8; with 1.0.2 it picked a USB network adapter and the permission prompt got stuck). Cable: USB-A to USB-B printer cable plus a USB-C OTG adapter. Still to check: network printing from a real phone on the shop Wi-Fi. |
 | Signing | Permanent upload key `%USERPROFILE%\.devlynq\devlynq-pos-upload.jks`; its password is in `android/key.properties`, with a copy in `%USERPROFILE%\.devlynq\`. **Neither is in git.** Every update must use this key, or phones refuse to install it over the old app. The owner should keep a backup. |
 | Distribution | No Play Store for now: upload the APK in the store's **Settings → Mobile app → Android app**. Staff download it from `https://<store>/app/android`. Android's Play Protect asks to scan it the first time. |
-| Unreleased on `main` | Till counts by bills and coins and daily cash counts (Dec 12), order edit history, store clock, paid date, edited marker, sales by payment date, the order-screen redesign, return/installment workflows, dedicated transaction receipts, raster logos and cash closing summary. A new debug APK is installed in the Pixel 9 emulator. The signed release and version remain **1.0.3+4**; these additions need the 1.0.4 release and updated server to reach phones. |
+| Unreleased on `main` | Nothing: `main` is 1.0.4. |
 | Web/app alignment | Orders now uses themed cards and a visible date filter. Details has five tabs and a compact Total/Paid/Due summary. Native returns and installment create/edit/delete/pay reuse the new mobile API. Payment history uses friendly labels. Saved store palettes/corners refresh when the app resumes. |
 | Tested | Browser preview (sale, Today, Orders, order edit history, data lists and forms, Settings, tablet, dark); Android emulator (link screen, icon, till counts by bills and coins and daily cash counts, network printing to the Rongta, auto-print after a sale); install from live on a real phone; USB printing to the Rongta on a real device. |
 | Not tested yet | A full sale on a real phone, the camera barcode and QR scan on a real phone, Bluetooth printing, iOS. |
@@ -75,11 +75,11 @@ The first five came from the web POS repository's `mobile/` folder, history kept
 **Alignment checkpoint — Dec 11, Codex (updated after implementation):**
 
 - The app receives the store's light/dark palettes and corners through `/api/mobile/v1/store`; Flutter builds its own theme. Web CSS, tab layouts and the separate Phosphor stylesheet are not shared with the app.
-- The native order screen already shows items, totals, payment status, payment history, Take payment, Open in POS, print and void. Edit history, Created/Paid dates and edited markers are in source, but the Dec 11 additions are unreleased until 1.0.4.
+- The native order screen already shows items, totals, payment status, payment history, Take payment, Open in POS, print and void. Edit history, Created/Paid dates and edited markers are in source, released in 1.0.4 (Dec 12).
 - **Implemented:** the five order sections, dedicated return/installment workflows, friendly payment labels, neutral cards and confirmation/permission states. Widget checks cover light/dark at 320/768 widths with larger text, cancellation, API errors and form validation.
-- **Remaining:** real-device checks after the server deploy, signed 1.0.4 release, and real-printer checks for the implemented payment/refund receipts and raster logos. Customer-account methods remain excluded from the native payment pickers, as in the existing Take payment sheet.
+- **Remaining:** real-device checks (server deployed and 1.0.4 live on Dec 12), and real-printer checks for the implemented payment/refund receipts and raster logos. Customer-account methods remain excluded from the native payment pickers, as in the existing Take payment sheet.
 
-1. **Make sure 1.0.3 is uploaded** on live (Settings → Mobile app, version `1.0.3`). The Dec 11 work (order edit history, store clock, paid date, edited marker, sales by payment date) needs **1.0.4** to reach phones, once the owner asks for a release; the live server must have the web POS Dec 11 changes deployed first (commit `f3d3f65db` or later).
+1. ~~**Release 1.0.4**~~ Done Dec 12 (live on `/app/android`). Install it on the shop phones from `https://pos.devlynq.com/app/android`, then do the real-phone test below.
 2. **Real-phone test:** link by QR, a sale, the camera barcode scan, a Bluetooth printer, reprint, hold and open order.
 3. **Cash drawer:** the Rongta has a drawer port. Add "open the drawer after cash sales" (ESC/POS `ESC p`) once a drawer is connected.
 4. **Drink add-ons and modifiers.** Once they exist on the server (web HANDOFF §5, item 1), the POS needs a picker for them.
