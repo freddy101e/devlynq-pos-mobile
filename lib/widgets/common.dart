@@ -198,15 +198,15 @@ class ValueRow extends StatelessWidget {
           children: [
             Expanded(child: Text(label, style: TextStyle(color: strong ? pos.ink : pos.muted, fontWeight: strong ? FontWeight.w600 : FontWeight.w500))),
             const SizedBox(width: 12),
-            Text(
-              value,
+            Expanded(child: Text(
+              value, textAlign: TextAlign.end,
               style: TextStyle(
                 color: valueColor ?? pos.ink,
                 fontWeight: strong ? FontWeight.w700 : FontWeight.w600,
                 fontSize: strong ? 16 : 14,
                 fontFeatures: tabular,
               ),
-            ),
+            )),
             if (onTap != null) ...[const SizedBox(width: 6), Icon(Icons.chevron_right, size: 20, color: pos.muted)],
           ],
         ),

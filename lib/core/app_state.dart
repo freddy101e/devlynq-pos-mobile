@@ -251,6 +251,8 @@ class AppController extends Notifier<AppState> {
 
   void clearNotice() => state = state.copyWith(clearNotice: true);
 
+  Future<void> refreshStoreInfo() => _refreshInfo();
+
   Future<void> _refreshInfo() async {
     final store = state.store;
     if (store == null) return;

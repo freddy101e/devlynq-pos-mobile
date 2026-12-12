@@ -28,13 +28,15 @@ The app calls `GET /api/mobile/v1/store` and shows the store's name and logo to 
 | --- | --- | --- |
 | POS | Categories with stickers, search, camera barcode scan, sizes, cart, customer, hold, pay (cash/card/split, change), receipt | `devlynq.create.orders` |
 | Today | Sales today vs yesterday, orders, average, open orders, sales by hour, top products, payments | `read.dashboard` |
-| Orders | Filters, search, details, edit history, take payment, open in POS, print, void | an orders read permission |
+| Orders | Themed cards, search/status/date filters; Details, Payments, Returns, Installments and History tabs; take payment, return items, manage/pay installments, open in POS, print and void | an orders read permission; mutations need matching permissions |
 | Cash register | Open, cash in/out, close with count | `devlynq.use.registers` (registers on) |
 | My shift | Clock in/out and breaks, own person only | `devlynq.team.clock` |
 | Reports | Sales by category, payments, low stock | report permissions |
 | More | Products, categories, units, stock history, customers, groups, coupons, rewards, unpaid orders, instalments, payment types, suppliers, procurements, transactions, accounts, taxes, registers, users | each table's own read permission; create, edit and delete follow its other permissions |
 
 **Edited on the website only:** products, procurements and users. Their forms are too detailed for the app, so the app shows their lists and details only.
+
+Return/installment controls require the Dec 11 mobile workflow API update. They use server-advertised abilities, so older servers hide unsupported writes. Confirmed mutations reuse the web's order, stock and register services. Saved store light/dark colors and corners refresh on resume; Flutter does not share web CSS. These changes are in source/debug builds until the next signed release.
 
 ## Printing
 
