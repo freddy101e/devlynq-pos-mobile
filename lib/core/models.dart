@@ -65,6 +65,7 @@ class StoreInfo {
     this.theme = const {},
     this.currency = const Currency(),
     this.timezone,
+    this.timeFormat,
   });
 
   final String url;
@@ -77,6 +78,10 @@ class StoreInfo {
   final Currency currency;
   final String? timezone;
 
+  /// Settings → General → Date → Time Format on the store: '12' or '24'.
+  /// Null for stores from before Dec 11, 2026: the app then follows the phone.
+  final String? timeFormat;
+
   factory StoreInfo.fromJson(Map<String, dynamic> json, {String? fallbackUrl}) => StoreInfo(
         url: (json['url']?.toString().isNotEmpty ?? false) ? json['url'].toString() : (fallbackUrl ?? ''),
         name: json['name']?.toString() ?? 'Store',
@@ -87,6 +92,7 @@ class StoreInfo {
         theme: Map<String, dynamic>.from(json['theme'] as Map? ?? const {}),
         currency: Currency.fromJson(json['currency'] as Map<String, dynamic>?),
         timezone: json['timezone']?.toString(),
+        timeFormat: json['time_format']?.toString(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -99,6 +105,7 @@ class StoreInfo {
         'theme': theme,
         'currency': currency.toJson(),
         'timezone': timezone,
+        'time_format': timeFormat,
       };
 }
 
@@ -231,6 +238,24 @@ class Session {
   }
 }
 
+/// The linked store's clock ('12' or '24'); set by the app from the store info.
+/// Null means the store didn't say (older server), so the phone's own setting is used.
+String? storeTimeFormat;
+
+/// A time of day on the store's clock: "7:22 PM" or "19:22".
+String formatTime(DateTime date) => switch (storeTimeFormat) {
+      '12' => DateFormat('h:mm a').format(date),
+      '24' => DateFormat('HH:mm').format(date),
+      _ => DateFormat.jm().format(date),
+    };
+
+/// An hour label for charts on the store's clock: "7 PM" or "19:00".
+String formatHour(DateTime date) => switch (storeTimeFormat) {
+      '12' => DateFormat('h a').format(date),
+      '24' => DateFormat('HH:00').format(date),
+      _ => DateFormat.j().format(date),
+    };
+
 String shortDate(String? iso) {
   if (iso == null) return '';
   final date = DateTime.tryParse(iso)?.toLocal();
@@ -238,7 +263,7 @@ String shortDate(String? iso) {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(date.year, date.month, date.day);
-  final time = DateFormat.jm().format(date);
+  final time = formatTime(date);
   if (day == today) return 'Today, $time';
   if (day == today.subtract(const Duration(days: 1))) return 'Yesterday, $time';
   return '${DateFormat.MMMd().format(date)}, $time';

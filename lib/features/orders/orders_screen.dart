@@ -224,6 +224,10 @@ class _OrderRow extends StatelessWidget {
                       Text(order['code']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: tabular)),
                       const SizedBox(width: 8),
                       StatusPill(status: order['payment_status'].toString(), label: order['status_label'].toString()),
+                      if ((toInt(order['edit_count']) ?? 0) > 0) ...[
+                        const SizedBox(width: 6),
+                        EditedMark(count: toInt(order['edit_count'])!),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -285,3 +289,30 @@ Future<String?> askVoidReason(BuildContext context) {
 }
 
 String errorText(Object error) => ApiException.from(error).message;
+
+/// Marks an order that was changed after it was first saved, like the web orders list.
+class EditedMark extends StatelessWidget {
+  const EditedMark({super.key, required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = Pos.of(context);
+    final label = count == 1 ? 'Edited once' : 'Edited $count times';
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        label: label,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.history, size: 15, color: pos.muted),
+            const SizedBox(width: 2),
+            ExcludeSemantics(child: Text('$count', style: TextStyle(color: pos.muted, fontSize: 12, fontWeight: FontWeight.w600, fontFeatures: tabular))),
+          ],
+        ),
+      ),
+    );
+  }
+}

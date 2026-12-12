@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_state.dart';
+import 'core/models.dart';
 import 'core/theme.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/link/link_screen.dart';
@@ -41,6 +42,7 @@ class DevLynqApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final info = ref.watch(appProvider.select((s) => s.store?.info));
+    storeTimeFormat = info?.timeFormat;
     final appearance = ref.watch(appearanceProvider);
     final theme = info?.theme ?? const {};
     final radius = radiusFor(theme['corners']?.toString());

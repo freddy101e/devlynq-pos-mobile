@@ -100,7 +100,7 @@ class _ClockScreenState extends ConsumerState<ClockScreen> {
                   const SizedBox(height: 18),
                   Text(_duration(worked), style: TextStyle(fontSize: 44, height: 1, fontWeight: FontWeight.w700, letterSpacing: -1, fontFeatures: tabular, color: pos.ink)),
                   const SizedBox(height: 6),
-                  Text('Since ${since == null ? '' : DateFormat.jm().format(since)}', style: TextStyle(color: pos.muted)),
+                  Text('Since ${since == null ? '' : formatTime(since)}', style: TextStyle(color: pos.muted)),
                 ],
                 const SizedBox(height: 28),
                 if (open == null)
@@ -145,6 +145,6 @@ class _ClockScreenState extends ConsumerState<ClockScreen> {
     final a = DateTime.tryParse(r['clock_in']?.toString() ?? '')?.toLocal();
     final b = DateTime.tryParse(r['clock_out']?.toString() ?? '')?.toLocal();
     if (a == null) return '';
-    return '${DateFormat('EEE d MMM').format(a)} · ${DateFormat.jm().format(a)}–${b == null ? '' : DateFormat.jm().format(b)}';
+    return '${DateFormat('EEE d MMM').format(a)} · ${formatTime(a)}–${b == null ? '' : formatTime(b)}';
   }
 }

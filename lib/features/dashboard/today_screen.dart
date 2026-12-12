@@ -191,6 +191,6 @@ class _HourBars extends StatelessWidget {
     );
   }
 
-  static String _label(int hour) => DateFormat.j().format(DateTime(2000, 1, 1, hour));
+  static String _label(int hour) => formatHour(DateTime(2000, 1, 1, hour));
   static String _short(int hour) => hour == 0 ? '12a' : hour < 12 ? '${hour}a' : hour == 12 ? '12p' : '${hour - 12}p';
 }

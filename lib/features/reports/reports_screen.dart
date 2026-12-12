@@ -29,9 +29,12 @@ const _ranges = <_Range>[
   return (fmt.format(start), fmt.format(end));
 }
 
-final _reportProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, range) async {
+/// Keyed by "range|basis", where basis is how sales are dated: 'created' (the
+/// day the order was made, as before) or 'paid' (the day it was fully paid).
+final _reportProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, key) async {
   final api = ref.watch(apiProvider);
   final session = ref.watch(appProvider.select((s) => s.session))!;
+  final [range, basis] = key.contains('|') ? key.split('|') : [key, 'created'];
   final (start, end) = _bounds(range);
   final out = <String, dynamic>{};
   final jobs = <Future<void>>[];
@@ -39,7 +42,7 @@ final _reportProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, 
     jobs.add(api.post<Map>('reports/payment-types', {'startDate': start, 'endDate': end}).then((v) => out['payments'] = v));
   }
   if (session.can('devlynq.reports.sales')) {
-    jobs.add(api.post<Map>('reports/sale-report', {'startDate': start, 'endDate': end, 'type': 'categories_report'}).then((v) => out['categories'] = v));
+    jobs.add(api.post<Map>('reports/sale-report', {'startDate': start, 'endDate': end, 'type': 'categories_report', 'date_basis': basis}).then((v) => out['categories'] = v));
   }
   if (session.can('devlynq.reports.low-stock')) {
     jobs.add(api.post<Object>('reports/low-stock', {'categories': [], 'units': []}).then((v) => out['low'] = v));
@@ -58,12 +61,16 @@ class ReportsScreen extends ConsumerStatefulWidget {
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   String _range = 'today';
+  String _basis = 'created';
+
+  String get _key => '$_range|$_basis';
 
   @override
   Widget build(BuildContext context) {
     final pos = Pos.of(context);
     final money = ref.watch(currencyProvider);
-    final data = ref.watch(_reportProvider(_range));
+    final data = ref.watch(_reportProvider(_key));
+    final canSales = ref.watch(appProvider.select((s) => s.session))?.can('devlynq.reports.sales') ?? false;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Reports')),
@@ -81,17 +88,37 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ),
             ),
           ),
+          if (canSales)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+              child: Row(
+                children: [
+                  Text('Count sales by', style: TextStyle(color: pos.muted, fontWeight: FontWeight.w600)),
+                  const Spacer(),
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                    segments: const [
+                      ButtonSegment(value: 'created', label: Text('Order date')),
+                      ButtonSegment(value: 'paid', label: Text('Payment date')),
+                    ],
+                    selected: {_basis},
+                    onSelectionChanged: (v) => setState(() => _basis = v.first),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: data.when(
               loading: () => const LoadingView(),
-              error: (e, _) => MessageView.error(e, onRetry: () => ref.invalidate(_reportProvider(_range))),
+              error: (e, _) => MessageView.error(e, onRetry: () => ref.invalidate(_reportProvider(_key))),
               data: (d) {
                 final categories = _categoryTotals(d['categories']);
                 final payments = (d['payments'] as Map?)?.cast<String, dynamic>();
                 final low = _lowStock(d['low']);
                 final salesTotal = categories.fold<double>(0, (s, c) => s + c.$3);
                 return RefreshIndicator(
-                  onRefresh: () => ref.refresh(_reportProvider(_range).future),
+                  onRefresh: () => ref.refresh(_reportProvider(_key).future),
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                     children: [

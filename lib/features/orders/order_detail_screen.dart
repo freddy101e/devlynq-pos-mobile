@@ -105,7 +105,14 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                   children: [
                     StatusPill(status: status, label: o['status_label'].toString()),
                     const Spacer(),
-                    Text(shortDate(o['created_at']?.toString()), style: TextStyle(color: pos.muted)),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('Created ${shortDate(o['created_at']?.toString())}', style: TextStyle(color: pos.muted)),
+                        // When the order was fully paid, which can be a later day than it was created.
+                        if (o['paid_at'] != null) Text('Paid ${shortDate(o['paid_at']?.toString())}', style: TextStyle(color: pos.muted)),
+                      ],
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
