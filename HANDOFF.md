@@ -63,6 +63,7 @@ The first five came from the web POS repository's `mobile/` folder, history kept
    - products, procurements and users are edited on the website only;
    - photos don't show in the browser preview (CORS on `/storage`);
    - the first request after the local WAMP starts takes ~30 s.
+   - with registers on, **Take payment** on an existing order needs the signed-in person to have a register open; otherwise the server answers "Open your cash register before taking a payment.", which the app shows as is (web POS change of Dec 11, commit `ad7e15085`). The payment then goes into that person's register under their name.
 
 ## 5. Rules (owner instructions)
 
