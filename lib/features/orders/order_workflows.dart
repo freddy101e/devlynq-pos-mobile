@@ -1,3 +1,4 @@
+import '../../printing/receipt_print_button.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,9 +104,13 @@ class OrderRefundSection extends ConsumerWidget {
                 child: Text('No refunds recorded.'),
               ),
             for (final refund in refunds)
-              ValueRow(
-                label: shortDate(refund['created_at']?.toString()),
-                value: money.format(toDouble(refund['total'])),
+              ListTile(
+                title: Text(shortDate(refund['created_at']?.toString())),
+                subtitle: Text(money.format(toDouble(refund['total']))),
+                trailing: ReceiptPrintButton(
+                  orderId: toInt(order['id'])!,
+                  refundId: toInt(refund['id'])!,
+                ),
               ),
           ],
         ),
@@ -160,22 +165,33 @@ class _RefundOrderSheetState extends ConsumerState<RefundOrderSheet> {
       )) {
         return;
       }
-      await ref.read(apiProvider).post('orders/${widget.order['id']}/refund', {
-        'products': [
-          for (final entry in _selected.entries)
-            {
-              'id': entry.key,
-              'quantity': entry.value,
-              'condition': _conditions[entry.key] ?? 'unspoiled',
-              'description': _notes[entry.key] ?? '',
-            },
-        ],
-        'payment': {'identifier': _method},
-        'refund_shipping': _shipping,
-      });
+      final result = await ref.read(apiProvider).post<Map>(
+        'orders/${widget.order['id']}/refund',
+        {
+          'products': [
+            for (final entry in _selected.entries)
+              {
+                'id': entry.key,
+                'quantity': entry.value,
+                'condition': _conditions[entry.key] ?? 'unspoiled',
+                'description': _notes[entry.key] ?? '',
+              },
+          ],
+          'payment': {'identifier': _method},
+          'refund_shipping': _shipping,
+        },
+      );
       widget.onChanged();
       if (mounted) {
         showMessage(context, 'Refund saved.');
+        await autoPrintReceipt(
+          context,
+          ref,
+          orderId: toInt(widget.order['id'])!,
+          refundId: toInt(result['data']?['orderRefund']?['id']),
+        );
+      }
+      if (mounted) {
         Navigator.pop(context);
       }
     } catch (error) {
@@ -421,9 +437,17 @@ class _OrderInstallmentsSectionState
     setState(() => _busy = true);
     try {
       if (!await confirmOrderAction(context, title, message)) return;
-      await action();
+      final result = await action();
       widget.onChanged();
       if (mounted) showMessage(context, 'Installment updated.');
+      if (mounted && result is Map) {
+        await autoPrintReceipt(
+          context,
+          ref,
+          orderId: toInt(widget.order['id'])!,
+          paymentId: toInt(result['data']?['payment']?['id']),
+        );
+      }
     } catch (error) {
       if (mounted) showMessage(context, errorText(error));
     } finally {
@@ -554,6 +578,11 @@ class _OrderInstallmentsSectionState
                         fontFeatures: tabular,
                       ),
                     ),
+                    if (entry['paid'] == true && entry['payment_id'] != null)
+                      ReceiptPrintButton(
+                        orderId: toInt(widget.order['id'])!,
+                        paymentId: toInt(entry['payment_id'])!,
+                      ),
                     if (entry['paid'] != true &&
                         (orderAbility(widget.order, 'update_instalment') ||
                             orderAbility(widget.order, 'delete_instalment')))

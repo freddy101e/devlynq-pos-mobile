@@ -1,3 +1,4 @@
+import '../../printing/receipt_print_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -64,12 +65,19 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     )) {
       return;
     }
-    await _run(
-      () => ref
+    await _run(() async {
+      final result = await ref
           .read(apiProvider)
-          .post('orders/${widget.orderId}/payments', payment),
-      'Payment saved.',
-    );
+          .post<Map>('orders/${widget.orderId}/payments', payment);
+      if (mounted) {
+        await autoPrintReceipt(
+          context,
+          ref,
+          orderId: widget.orderId,
+          paymentId: toInt(result['data']?['orderPayment']?['id']),
+        );
+      }
+    }, 'Payment saved.');
   }
 
   Future<void> _void() async {
@@ -502,6 +510,10 @@ class OrderPaymentsBody extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   fontFeatures: tabular,
                 ),
+              ),
+              ReceiptPrintButton(
+                orderId: toInt(order['id'])!,
+                paymentId: toInt(payment['id'])!,
               ),
             ],
           ),

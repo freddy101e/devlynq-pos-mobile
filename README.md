@@ -55,6 +55,8 @@ Set it up in **Settings → Printer**:
 - the paper width (80 mm = 48 characters per line);
 - "Print after every sale".
 
+Payment and refund documents use `GET orders/{order}/payments/{payment}/receipt` and `GET orders/{order}/refunds/{refund}/receipt` under `/api/mobile/v1`. Reprint from Payments, Returns or a paid Installment. Auto-print follows Printer settings after a successful mutation; failures leave the financial action saved and can be retried with Reprint. Receipts rasterize PNG/JPEG and other engine-supported logos within the paper width, with transparent areas printed white. A printed logo replaces the business name; a missing/unusable image falls back to the name. Deploy the matching server API before releasing this build. Cash register closing displays the server's expected/count/over-short values.
+
 ## Run and build
 
 Flutter 3.44+ (installed at `%USERPROFILE%\develop\bin`).
