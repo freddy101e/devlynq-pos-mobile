@@ -92,7 +92,7 @@ void main() {
     expect(find.text('Counted cash'), findsOneWidget);
     expect(find.text('Over / short'), findsOneWidget);
     expect(find.text(r'$58.00'), findsOneWidget);
-    expect(find.textContaining('-'), findsWidgets);
+    expect(find.text(r'$2.00 short'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

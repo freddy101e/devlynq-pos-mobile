@@ -89,7 +89,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ValueRow(label: 'Counted cash', value: money.format(counted)),
                   ValueRow(
                     label: 'Over / short',
-                    value: money.format(counted - expected),
+                    value: overShortText(counted - expected, money),
+                    valueColor: overShortColor(
+                      counted - expected,
+                      Pos.of(context),
+                    ),
                   ),
                 ],
               ),
