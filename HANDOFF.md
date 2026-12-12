@@ -1,6 +1,6 @@
 # DevLynq POS mobile app — Handoff (pick up here)
 
-**Last updated:** December 11, 2026, by Claude Code.
+**Last updated:** December 11, 2026, by Codex (web/app alignment review and pending work; app implementation and APK unchanged).
 **Repository:** `https://github.com/freddy101e/devlynq-pos-mobile`, branch `main`. Locally it is checked out at `C:\wamp64\www\mixsip-studio\mobile`, inside the web POS folder, which ignores it.
 **Read with:** `README.md` (screens, printing, build and release steps). For the server side, see the web POS repository's `HANDOFF.md`, `DEVLYNQ_POS_GUIDE.md` and `docs/MOBILE_APP_PLAN.md`, one folder up.
 
@@ -18,6 +18,7 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 | Signing | Permanent upload key `%USERPROFILE%\.devlynq\devlynq-pos-upload.jks`; its password is in `android/key.properties`, with a copy in `%USERPROFILE%\.devlynq\`. **Neither is in git.** Every update must use this key, or phones refuse to install it over the old app. The owner should keep a backup. |
 | Distribution | No Play Store for now: upload the APK in the store's **Settings → Mobile app → Android app**. Staff download it from `https://<store>/app/android`. Android's Play Protect asks to scan it the first time. |
 | Unreleased on `main` | **Order edit history**, **store clock (12/24-hour)**, **paid date**, **edited marker** and **sales by payment date** (all Dec 11): not in any APK yet; they ship with the next version. |
+| Web/app alignment | Store light/dark colors and corners are shared through the mobile API. The web order-modal redesign (`944430707`, assets `7278485c8`) changes Vue/CSS only and does not update Flutter. Details, payments and history exist in the app's own layout; dedicated order-level Refund & Return and installment controls still need app work. |
 | Tested | Browser preview (sale, Today, Orders, order edit history, data lists and forms, Settings, tablet, dark); Android emulator (link screen, icon, network printing to the Rongta, auto-print after a sale); install from live on a real phone; USB printing to the Rongta on a real device. |
 | Not tested yet | A full sale on a real phone, the camera barcode and QR scan on a real phone, Bluetooth printing, iOS. |
 
@@ -48,9 +49,18 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 | (Dec 11) | **Order edit history** on the order screen (`lib/features/orders/order_history.dart`). It reads `GET /api/mobile/v1/orders/{id}/history` (added to the web POS the same day). An "Edit history" row ("Edited 2 times · Last edit …") shows only when the order has edits; it opens a screen with each edit (number, time, who, Web/App/System), its changes worded like the web's History tab (added, removed, quantity, price, customer/type/name/discount/coupons/shipping/taxes/total), and the items before and after. Covered by `test/order_history_test.dart`. Checked in the browser preview against the local store with two test edits, removed afterwards. Not in an APK yet; no version bump. |
 | (Dec 11) | **Web POS changes of the day, in the app.** (1) Times follow the store's Settings → General → Date → Time Format (`time_format` in the store info): `formatTime()` / `formatHour()` in `lib/core/models.dart`, set from `main.dart`; stores that don't send it keep the phone's setting. (2) The order screen shows *Created …* and, once paid, *Paid …* (`paid_at`). (3) Edited orders get a history marker with the count in the orders list (`edit_count`, `EditedMark`). (4) Reports → *Count sales by: Order date / Payment date* (sends `date_basis` to the sales report). Needs the web POS with the same changes (commit `f3d3f65db`). Covered by `test/store_time_format_test.dart`; checked on the Pixel 9 emulator against the local store: order 261128-009 shows Created Nov 28, 4:29 PM / Paid Today, 7:22 PM and the edited marker; Today's sales $0 by order date, $44 by payment date. No version bump. |
 
+**Dec 11, Codex — documentation checkpoint:** reviewed the current native order screen and store-theme mapping against web source `944430707` and assets `7278485c8`. The alignment results and remaining workflows are recorded in §4. No app code or APK changes.
+
 The first five came from the web POS repository's `mobile/` folder, history kept with `git subtree split`.
 
 ## 4. Pending (priority order)
+
+**Alignment checkpoint — Dec 11, Codex (source review):**
+
+- The app receives the store's light/dark palettes and corners through `/api/mobile/v1/store`; Flutter builds its own theme. Web CSS, tab layouts and the separate Phosphor stylesheet are not shared with the app.
+- The native order screen already shows items, totals, payment status, payment history, Take payment, Open in POS, print and void. Edit history, Created/Paid dates and edited markers are in source, but the Dec 11 additions are unreleased until 1.0.4.
+- **Still to align:** compare the native order screen with the web's five sections; add dedicated Refund & Return and installment workflows on the order screen, matching permissions and confirmation behavior. The generic More → Instalments list is not the same as the web order's installment controls. Show friendly payment method labels in order history (the current native screen prints the raw payment identifier).
+- Keep the app's phone layout native while matching the web's visual hierarchy, neutral cards, store colors and action states. Add Flutter widget/behavior tests and verify light/dark on phone/tablet before release. No app UI code, version, signed APK or live upload changed in this review.
 
 1. **Make sure 1.0.3 is uploaded** on live (Settings → Mobile app, version `1.0.3`). The Dec 11 work (order edit history, store clock, paid date, edited marker, sales by payment date) needs **1.0.4** to reach phones, once the owner asks for a release; the live server must have the web POS Dec 11 changes deployed first (commit `f3d3f65db` or later).
 2. **Real-phone test:** link by QR, a sale, the camera barcode scan, a Bluetooth printer, reprint, hold and open order.
