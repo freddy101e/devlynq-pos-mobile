@@ -6,6 +6,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import 'cash_count.dart';
 
 final registersProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
@@ -33,16 +34,26 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     required String amountLabel,
     String? note,
     double? suggested,
+    bool count = false,
+    double? expected,
   }) async {
+    final denominations = ref.read(appProvider).session!.cashDenominations;
     final input = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _AmountSheet(
-        title: title,
-        amountLabel: amountLabel,
-        note: note,
-        suggested: suggested,
-      ),
+      builder: (_) => count
+          ? CashCountSheet(
+              title: title,
+              note: note,
+              denominations: denominations,
+              expected: expected,
+            )
+          : _AmountSheet(
+              title: title,
+              amountLabel: amountLabel,
+              note: note,
+              suggested: suggested,
+            ),
     );
     if (input == null) return;
     setState(() => _busy = true);
@@ -111,6 +122,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       appBar: AppBar(
         title: const Text('Cash register'),
         actions: [
+          if (session.can('devlynq.read.registers'))
+            IconButton(
+              tooltip: 'Daily cash counts',
+              icon: const Icon(Icons.event_note_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DailyCountsScreen()),
+              ),
+            ),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
@@ -190,7 +209,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       title: 'Close the register',
                       amountLabel: 'Cash counted in the drawer',
                       note:
-                          'Count the cash in the drawer. The store compares it with the expected ${money.format(toDouble(open['balance']))}.',
+                          'Count each bill and coin in the drawer. The store compares it with the expected cash.',
+                      count: true,
+                      expected: toDouble(open['balance']),
                     ),
               child: const Text('Close the register'),
             ),
@@ -241,6 +262,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                       title: 'Open ${r['name']}',
                                       amountLabel:
                                           'Cash in the drawer to start',
+                                      note:
+                                          'Count each bill and coin you start with.',
+                                      count: true,
                                     ),
                               child: const Text('Open'),
                             )

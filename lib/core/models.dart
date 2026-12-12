@@ -179,6 +179,9 @@ class AppModule {
   }
 }
 
+/// The bills and coins the store counts (used when an older server doesn't say).
+const defaultCashDenominations = [100.0, 50.0, 10.0, 5.0, 2.0, 1.0, 0.25];
+
 class Session {
   const Session({
     required this.userId,
@@ -191,6 +194,7 @@ class Session {
     this.memberName,
     this.registersOn = false,
     this.allowPartial = true,
+    this.cashDenominations = defaultCashDenominations,
   });
 
   /// The store makes cashiers open a register before selling.
@@ -198,6 +202,9 @@ class Session {
 
   /// The store accepts orders that are paid in part.
   final bool allowPartial;
+
+  /// Bills and coins counted when a till is opened or closed, biggest first.
+  final List<double> cashDenominations;
 
   final int userId;
   final String username;
@@ -234,6 +241,10 @@ class Session {
       memberName: member?['name']?.toString(),
       registersOn: (json['pos'] as Map?)?['registers'] == true,
       allowPartial: (json['pos'] as Map?)?['allow_partial'] != false,
+      cashDenominations: switch ((json['pos'] as Map?)?['cash_denominations']) {
+        final List list when list.isNotEmpty => [for (final v in list) toDouble(v)],
+        _ => defaultCashDenominations,
+      },
     );
   }
 }

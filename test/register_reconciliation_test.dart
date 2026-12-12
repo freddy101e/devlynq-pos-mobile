@@ -29,9 +29,11 @@ class RegisterApp extends AppController {
 class RegisterApi extends Api {
   RegisterApi() : super('https://example.test');
   final calls = <String>[];
+  final bodies = <Object?>[];
   @override
   Future<T> post<T>(String path, [Object? data]) async {
     calls.add(path);
+    bodies.add(data);
     return {
           'data': {
             'history': {'balance_before': 60, 'value': 58},
@@ -65,10 +67,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Close the register'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '58');
-    await tester.tap(find.text('Save'));
+    // Count $58 by bills and coins: 1 ├ù $50, 1 ├ù $5, 1 ├ù $2, 1 ├ù $1.
+    for (final value in ['50.0', '5.0', '2.0', '1.0']) {
+      final field = find.byKey(ValueKey('count-$value'));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, '1');
+    }
+    await tester.pump();
+    expect(find.text(r'$2.00 short'), findsOneWidget);
+    final save = find.text(r'Save $58.00');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pumpAndSettle();
     expect(api.calls, ['registers/close/1']);
+    final body = api.bodies.single as Map;
+    expect(body['amount'], 58);
+    expect(body['counts'], [
+      {'value': 50.0, 'quantity': 1},
+      {'value': 5.0, 'quantity': 1},
+      {'value': 2.0, 'quantity': 1},
+      {'value': 1.0, 'quantity': 1},
+    ]);
     expect(find.text('Expected cash'), findsOneWidget);
     expect(find.text('Counted cash'), findsOneWidget);
     expect(find.text('Over / short'), findsOneWidget);
