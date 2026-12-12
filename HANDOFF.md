@@ -52,7 +52,7 @@ The first five came from the web POS repository's `mobile/` folder, history kept
 
 ## 4. Pending (priority order)
 
-1. **Make sure 1.0.3 is uploaded** on live (Settings → Mobile app, version `1.0.3`). Order edit history (Dec 11) needs the next version (1.0.4) to reach phones, once the owner asks for a release; the live server must also have the web POS's order edit history deployed first.
+1. **Make sure 1.0.3 is uploaded** on live (Settings → Mobile app, version `1.0.3`). The Dec 11 work (order edit history, store clock, paid date, edited marker, sales by payment date) needs **1.0.4** to reach phones, once the owner asks for a release; the live server must have the web POS Dec 11 changes deployed first (commit `f3d3f65db` or later).
 2. **Real-phone test:** link by QR, a sale, the camera barcode scan, a Bluetooth printer, reprint, hold and open order.
 3. **Cash drawer:** the Rongta has a drawer port. Add "open the drawer after cash sales" (ESC/POS `ESC p`) once a drawer is connected.
 4. **Drink add-ons and modifiers.** Once they exist on the server (web HANDOFF §5, item 1), the POS needs a picker for them.
