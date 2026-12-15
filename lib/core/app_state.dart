@@ -253,6 +253,20 @@ class AppController extends Notifier<AppState> {
 
   Future<void> refreshStoreInfo() => _refreshInfo();
 
+  /// Asks the store again now (Settings → App updates). Unlike the quiet
+  /// refresh, a failure is thrown so the screen can say so.
+  Future<LatestApp?> checkForUpdate() async {
+    final store = state.store;
+    if (store == null) return null;
+    final info = await lookUp(store.address);
+    final latest = state.store;
+    if (latest != null && latest.address == store.address) {
+      _replace(latest.copyWith(info: info));
+      await _save();
+    }
+    return info.latestApp;
+  }
+
   Future<void> _refreshInfo() async {
     final store = state.store;
     if (store == null) return;

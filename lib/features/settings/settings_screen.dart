@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api.dart';
 import '../../core/app_state.dart';
@@ -113,6 +115,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   ],
           ),
+          const AppUpdatesSection(),
           PanelSection(
             title: 'Look',
             children: [
@@ -378,6 +381,105 @@ class _PrinterPickerState extends ConsumerState<_PrinterPicker> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Settings → App updates: the installed version, the newest one the store
+/// offers, and a button that downloads it in the browser to install.
+class AppUpdatesSection extends ConsumerStatefulWidget {
+  const AppUpdatesSection({super.key});
+
+  @override
+  ConsumerState<AppUpdatesSection> createState() => _AppUpdatesSectionState();
+}
+
+class _AppUpdatesSectionState extends ConsumerState<AppUpdatesSection> {
+  bool _checking = false;
+  String? _error;
+  bool _checked = false;
+
+  Future<void> _check() async {
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    try {
+      await ref.read(appProvider.notifier).checkForUpdate();
+      if (mounted) setState(() => _checked = true);
+    } catch (error) {
+      if (mounted) setState(() => _error = ApiException.from(error).message);
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  Future<void> _download(LatestApp latest) async {
+    final opened = await launchUrl(Uri.parse(latest.downloadUrl), mode: LaunchMode.externalApplication);
+    if (!opened && mounted) showMessage(context, 'Could not open the download. Open ${latest.downloadUrl} in your browser.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = Pos.of(context);
+    final latest = ref.watch(appProvider.select((app) => app.store?.info.latestApp));
+    final update = latest != null && latest.newerThan(appVersion);
+    final canInstall = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+    final String status;
+    if (latest == null) {
+      status = 'The store does not offer an app version yet.';
+    } else if (update) {
+      status = 'Version ${latest.version} is available${latest.sizeLabel.isEmpty ? '' : ' (${latest.sizeLabel})'}.';
+    } else {
+      status = _checked ? 'You have the latest version.' : 'You have the latest version the store offers.';
+    }
+
+    return PanelSection(
+      title: 'App updates',
+      children: [
+        ListTile(
+          leading: Icon(update ? Icons.system_update : Icons.verified_outlined, color: update ? pos.accent : pos.muted),
+          title: Text('Installed: version $appVersion', style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(status, style: TextStyle(color: update ? pos.ink : pos.muted)),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(_error!, style: TextStyle(color: pos.danger)),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (update && canInstall)
+                FilledButton.icon(
+                  onPressed: () => _download(latest),
+                  icon: const Icon(Icons.download),
+                  label: Text('Download ${latest.version}'),
+                ),
+              OutlinedButton.icon(
+                onPressed: _checking ? null : _check,
+                icon: _checking
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.refresh),
+                label: Text(_checking ? 'Checking…' : 'Check for updates'),
+              ),
+            ],
+          ),
+        ),
+        if (update && canInstall)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: Text(
+              'Your browser downloads the update. Open the file when it finishes and tap Update. '
+              'Android may ask once to allow installs from your browser. Your store and sign-in stay as they are.',
+              style: TextStyle(color: pos.muted, fontSize: 13),
+            ),
+          ),
+      ],
     );
   }
 }

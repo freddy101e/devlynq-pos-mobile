@@ -66,6 +66,7 @@ class StoreInfo {
     this.currency = const Currency(),
     this.timezone,
     this.timeFormat,
+    this.latestApp,
   });
 
   final String url;
@@ -82,6 +83,10 @@ class StoreInfo {
   /// Null for stores from before Dec 11, 2026: the app then follows the phone.
   final String? timeFormat;
 
+  /// The newest app staff can install from this store. Null when the store
+  /// offers none, or for stores from before Dec 14, 2026.
+  final LatestApp? latestApp;
+
   factory StoreInfo.fromJson(Map<String, dynamic> json, {String? fallbackUrl}) => StoreInfo(
         url: (json['url']?.toString().isNotEmpty ?? false) ? json['url'].toString() : (fallbackUrl ?? ''),
         name: json['name']?.toString() ?? 'Store',
@@ -93,6 +98,7 @@ class StoreInfo {
         currency: Currency.fromJson(json['currency'] as Map<String, dynamic>?),
         timezone: json['timezone']?.toString(),
         timeFormat: json['time_format']?.toString(),
+        latestApp: LatestApp.fromJson(json['latest_app']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -106,7 +112,45 @@ class StoreInfo {
         'currency': currency.toJson(),
         'timezone': timezone,
         'time_format': timeFormat,
+        'latest_app': latestApp?.toJson(),
       };
+}
+
+/// A version of the Android app the store offers (`latest_app` in the store info).
+class LatestApp {
+  const LatestApp({required this.version, required this.downloadUrl, this.size = 0});
+
+  final String version;
+  final String downloadUrl;
+
+  /// Bytes; 0 when unknown.
+  final int size;
+
+  static LatestApp? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final version = json['version']?.toString() ?? '';
+    final url = json['download_url']?.toString() ?? '';
+    if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(version) || !url.startsWith('http')) return null;
+    return LatestApp(version: version, downloadUrl: url, size: toInt(json['size']) ?? 0);
+  }
+
+  Map<String, dynamic> toJson() => {'version': version, 'download_url': downloadUrl, 'size': size};
+
+  /// True when this version is newer than [installed].
+  bool newerThan(String installed) => !versionAtLeastPlain(installed, version);
+
+  String get sizeLabel => size > 0 ? '${(size / 1048576).toStringAsFixed(1)} MB' : '';
+}
+
+/// "1.2.10" >= "1.2.9", kept here so models do not depend on app state.
+bool versionAtLeastPlain(String current, String minimum) {
+  List<int> parts(String v) => v.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+  final a = parts(current), b = parts(minimum);
+  for (var i = 0; i < 3; i++) {
+    final x = i < a.length ? a[i] : 0, y = i < b.length ? b[i] : 0;
+    if (x != y) return x > y;
+  }
+  return true;
 }
 
 /// A store saved on this device. The address the app talks to is [address]
