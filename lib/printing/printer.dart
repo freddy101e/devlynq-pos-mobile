@@ -189,15 +189,22 @@ class PrinterController extends Notifier<PrinterSettings> {
   }
 
   /// Prints an order's receipt as the store lays it out.
-  Future<void> printOrder(int orderId) async {
-    await _printReceipt('orders/$orderId/receipt');
+  /// With [barista], the barista ticket follows when the store turned it on.
+  Future<void> printOrder(int orderId, {bool barista = true}) async {
+    final receipt = await _printReceipt('orders/$orderId/receipt');
+    final ticket = receipt['barista'];
+    if (barista && ticket is Map) {
+      await printLines(ReceiptLayout(state.columns).barista(Map<String, dynamic>.from(ticket)));
+    }
   }
 
-  Future<void> printPayment(int orderId, int paymentId) =>
-      _printReceipt('orders/$orderId/payments/$paymentId/receipt');
+  Future<void> printPayment(int orderId, int paymentId) async {
+    await _printReceipt('orders/$orderId/payments/$paymentId/receipt');
+  }
 
-  Future<void> printRefund(int orderId, int refundId) =>
-      _printReceipt('orders/$orderId/refunds/$refundId/receipt');
+  Future<void> printRefund(int orderId, int refundId) async {
+    await _printReceipt('orders/$orderId/refunds/$refundId/receipt');
+  }
 
   Future<ReceiptRaster?> _logo(String? url) async {
     if (url == null || url.isEmpty) return null;
@@ -231,7 +238,7 @@ class PrinterController extends Notifier<PrinterSettings> {
     }
   }
 
-  Future<void> _printReceipt(String path) async {
+  Future<Map<String, dynamic>> _printReceipt(String path) async {
     if (!state.ready) {
       throw ApiException('Choose a printer in Settings → Printer first.');
     }
@@ -240,6 +247,7 @@ class PrinterController extends Notifier<PrinterSettings> {
     );
     final logo = await _logo(receipt['logo']?.toString());
     await printLines(ReceiptLayout(state.columns).build(receipt, logo: logo));
+    return receipt;
   }
 
   Future<void> printTest() async {
@@ -416,6 +424,27 @@ class ReceiptLayout {
       for (final f in footer) {
         out.add(PrintLine(f, align: 1));
       }
+    }
+    return out;
+  }
+}
+
+extension BaristaTicket on ReceiptLayout {
+  /// What to make: drinks and their add-ons, no prices.
+  List<PrintLine> barista(Map<String, dynamic> ticket) {
+    final header = [for (final h in (ticket['header'] as List? ?? const [])) h.toString()];
+    final out = <PrintLine>[
+      for (var i = 0; i < header.length; i++) PrintLine(header[i], align: 1, bold: i == 0, big: i == 0),
+      PrintLine('=' * columns),
+    ];
+    for (final line in (ticket['lines'] as List? ?? const [])) {
+      final text = line.toString();
+      out.add(PrintLine(pair(text, ''), bold: !text.startsWith(' ')));
+    }
+    final note = ticket['note']?.toString() ?? '';
+    if (note.trim().isNotEmpty) {
+      out.add(PrintLine('-' * columns));
+      out.add(PrintLine(note.trim()));
     }
     return out;
   }

@@ -8,6 +8,8 @@ import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import 'addons.dart';
+import 'addons_sheet.dart';
 import 'cart_view.dart';
 import 'open_orders_sheet.dart';
 import 'pos_actions.dart';
@@ -74,9 +76,28 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       return;
     }
     UnitOption? unit = product.units.length == 1 ? product.units.first : await _pickUnit(product);
-    if (unit == null) return;
+    if (unit == null || !mounted) return;
+    await _addUnit(product, unit);
+  }
+
+  /// Adds a product in a size, asking for its add-ons first when it has any.
+  Future<void> _addUnit(PosProduct product, UnitOption unit) async {
+    var addons = const <CartAddon>[];
+    if (ref.read(appProvider).session?.addonsOn == true) {
+      final groups = await addonGroupsFor(ref, product, context: context);
+      if (groups == null || !mounted) return;
+      if (groups.isNotEmpty) {
+        final picked = await showAddonsSheet(
+          context,
+          title: unit.name.isEmpty || product.units.length < 2 ? product.name : '${product.name} · ${unit.name}',
+          groups: groups,
+        );
+        if (picked == null || !mounted) return;
+        addons = picked;
+      }
+    }
     HapticFeedback.selectionClick();
-    ref.read(cartProvider.notifier).add(product, unit);
+    ref.read(cartProvider.notifier).add(product, unit, addons: addons);
     setState(() => _flashKey = '${product.id}');
     Future.delayed(const Duration(milliseconds: 450), () {
       if (mounted && _flashKey == '${product.id}') setState(() => _flashKey = null);
@@ -149,8 +170,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       final product = PosProduct.fromJson(productJson, baseUrl: base);
       if (map['unitQuantity'] is Map) {
         final unit = UnitOption.fromJson(Map<String, dynamic>.from(map['unitQuantity'] as Map));
-        ref.read(cartProvider.notifier).add(product, unit);
-        if (mounted) showMessage(context, 'Added ${product.name}');
+        if (mounted) await _addUnit(product, unit);
       } else {
         await _add(product);
       }

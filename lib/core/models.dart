@@ -239,7 +239,15 @@ class Session {
     this.registersOn = false,
     this.allowPartial = true,
     this.cashDenominations = defaultCashDenominations,
+    this.addonsOn = false,
+    this.baristaTicket = false,
   });
+
+  /// Drink add-ons are on (store Settings → Features).
+  final bool addonsOn;
+
+  /// Print a barista ticket after each sale receipt (store Settings → Features).
+  final bool baristaTicket;
 
   /// The store makes cashiers open a register before selling.
   final bool registersOn;
@@ -289,6 +297,8 @@ class Session {
         final List list when list.isNotEmpty => [for (final v in list) toDouble(v)],
         _ => defaultCashDenominations,
       },
+      addonsOn: ((json['pos'] as Map?)?['features'] as Map?)?['addons'] == true,
+      baristaTicket: ((json['pos'] as Map?)?['features'] as Map?)?['barista_ticket'] == true,
     );
   }
 }

@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../printing/printer.dart';
 import '../../widgets/common.dart';
+import '../pos/addons.dart';
 import '../pos/open_orders_sheet.dart';
 import '../pos/pos_actions.dart';
 import '../pos/pos_screen.dart';
@@ -199,7 +200,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                                 : () => _run(
                                     () => ref
                                         .read(printerProvider.notifier)
-                                        .printOrder(widget.orderId),
+                                        .printOrder(widget.orderId, barista: false),
                                     'Receipt sent to the printer.',
                                   ),
                             icon: const Icon(Icons.print_outlined, size: 18),
@@ -408,6 +409,13 @@ class OrderDetailsBody extends StatelessWidget {
                             '${line['quantity']} × ${money.format(toDouble(line['unit_price']))} · ${line['unit'] ?? ''}',
                             style: TextStyle(color: pos.muted, fontSize: 12),
                           ),
+                          if ((line['addons'] as List? ?? const []).isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '+ ${CartAddon.listFrom(line['addons']).map((a) => a.label).join(' · ')}',
+                              style: TextStyle(color: pos.muted, fontSize: 12),
+                            ),
+                          ],
                         ],
                       ),
                     ),

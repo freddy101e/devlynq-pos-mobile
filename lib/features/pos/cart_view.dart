@@ -8,6 +8,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import 'addons_sheet.dart';
 import 'pay_sheet.dart';
 import 'pos_actions.dart';
 import 'pos_models.dart';
@@ -209,11 +210,29 @@ class _CartLineRow extends ConsumerWidget {
 
   final CartLine line;
 
+  Future<void> _editAddons(BuildContext context, WidgetRef ref) async {
+    final groups = await addonGroupsForId(ref, line.productId, context: context);
+    if (groups == null || !context.mounted) return;
+    if (groups.isEmpty) {
+      showMessage(context, '${line.name} has no add-ons.');
+      return;
+    }
+    final picked = await showAddonsSheet(
+      context,
+      title: line.unit.name.isEmpty ? line.name : '${line.name} · ${line.unit.name}',
+      groups: groups,
+      current: line.addons,
+      editing: true,
+    );
+    if (picked != null) ref.read(cartProvider.notifier).setAddons(line.key, picked);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pos = Pos.of(context);
     final money = ref.watch(currencyProvider);
     final cart = ref.read(cartProvider.notifier);
+    final addonsOn = ref.watch(appProvider.select((s) => s.session?.addonsOn == true));
     return Dismissible(
       key: ValueKey(line.key),
       direction: DismissDirection.endToStart,
@@ -241,6 +260,18 @@ class _CartLineRow extends ConsumerWidget {
                     '${line.unit.name.isEmpty ? '' : '${line.unit.name} · '}${money.format(line.price)} each',
                     style: TextStyle(color: pos.muted, fontSize: 13, fontFeatures: tabular),
                   ),
+                  if (line.addons.isNotEmpty || addonsOn)
+                    InkWell(
+                      onTap: addonsOn ? () => _editAddons(context, ref) : null,
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          line.addons.isEmpty ? '+ Add-ons' : line.addons.map((a) => a.label).join(' · '),
+                          style: TextStyle(color: pos.accent, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                   _Stepper(
                     value: line.quantity,

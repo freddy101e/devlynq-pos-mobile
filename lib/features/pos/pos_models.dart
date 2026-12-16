@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_state.dart';
 import '../../core/models.dart';
+import 'addons.dart';
 
 class PosCategory {
   const PosCategory({required this.id, required this.name, this.count = 0});
@@ -55,7 +56,11 @@ class PosProduct {
     this.image,
     this.stockManaged = false,
     this.categoryName,
+    this.addonGroups,
   });
+
+  /// Drink add-on groups, when the store sent them with the product (null: ask for them).
+  final List<AddonGroup>? addonGroups;
 
   final int id;
   final String name;
@@ -88,6 +93,7 @@ class PosProduct {
       units: units,
       image: image,
       stockManaged: json['stock_management'] == 'enabled',
+      addonGroups: json.containsKey('addon_groups') ? AddonGroup.listFrom(json['addon_groups']) : null,
     );
   }
 }
@@ -101,7 +107,11 @@ class CartLine {
     required this.unit,
     required this.quantity,
     required this.price,
+    this.addons = const [],
   });
+
+  /// Drink add-ons; [price] already includes them.
+  final List<CartAddon> addons;
 
   final int productId;
   final String name;
@@ -111,15 +121,16 @@ class CartLine {
   final double price;
 
   double get total => price * quantity;
-  String get key => '$productId:${unit.id}';
+  String get key => '$productId:${unit.id}:${addonsKey(addons)}';
 
-  CartLine copyWith({double? quantity}) => CartLine(
+  CartLine copyWith({double? quantity, List<CartAddon>? addons, double? price}) => CartLine(
         productId: productId,
         name: name,
         categoryId: categoryId,
         unit: unit,
         quantity: quantity ?? this.quantity,
-        price: price,
+        price: price ?? this.price,
+        addons: addons ?? this.addons,
       );
 
   Map<String, dynamic> toOrder() => {
@@ -129,6 +140,7 @@ class CartLine {
         'quantity': quantity,
         'unit_price': price,
         'total_price': total,
+        'addons': [for (final a in addons) a.toOrder()],
       };
 }
 
@@ -206,14 +218,38 @@ class CartController extends Notifier<Cart> {
     return const Cart();
   }
 
-  void add(PosProduct product, UnitOption unit, {double quantity = 1}) {
-    final key = '${product.id}:${unit.id}';
+  void add(PosProduct product, UnitOption unit, {double quantity = 1, List<CartAddon> addons = const []}) {
+    final key = '${product.id}:${unit.id}:${addonsKey(addons)}';
     final lines = [...state.lines];
     final index = lines.indexWhere((l) => l.key == key);
     if (index >= 0) {
       lines[index] = lines[index].copyWith(quantity: lines[index].quantity + quantity);
     } else {
-      lines.add(CartLine(productId: product.id, name: product.name, categoryId: product.categoryId, unit: unit, quantity: quantity, price: unit.price));
+      lines.add(CartLine(
+        productId: product.id,
+        name: product.name,
+        categoryId: product.categoryId,
+        unit: unit,
+        quantity: quantity,
+        price: unit.price + addonsPrice(addons),
+        addons: addons,
+      ));
+    }
+    state = state.copyWith(lines: lines);
+  }
+
+  /// Changes a line's add-ons; the price moves by the difference.
+  void setAddons(String key, List<CartAddon> addons) {
+    final lines = <CartLine>[];
+    for (final l in state.lines) {
+      final line = l.key != key ? l : l.copyWith(addons: addons, price: l.price - addonsPrice(l.addons) + addonsPrice(addons));
+      // Joins a line that already has the same drink and add-ons.
+      final same = lines.indexWhere((x) => x.key == line.key);
+      if (same >= 0) {
+        lines[same] = lines[same].copyWith(quantity: lines[same].quantity + line.quantity);
+      } else {
+        lines.add(line);
+      }
     }
     state = state.copyWith(lines: lines);
   }
@@ -252,6 +288,7 @@ class CartController extends Notifier<Cart> {
             ),
             quantity: toDouble(p['quantity']),
             price: toDouble(p['unit_price']),
+            addons: CartAddon.listFrom(p['addons']),
           ),
     ];
     final previous = [for (final p in (order['payments'] as List? ?? const [])) Map<String, dynamic>.from(p as Map)];

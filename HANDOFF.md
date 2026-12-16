@@ -1,6 +1,8 @@
 # DevLynq POS mobile app — Handoff (pick up here)
 
-**Last updated:** December 12, 2026, by Claude Code (**1.0.4 released and live**; till counts by bills and coins, daily cash counts, full-screen closing with the cash breakdown).
+**Last updated:** December 15, 2026, by Claude Code. **Drink add-ons in source, for 1.0.6 (not built, version still 1.0.5+6 in `pubspec.yaml`):** when the store turns on Settings → Features → Drink add-ons, an add-on sheet follows the size (defaults preselected, required groups, Extra shot ×N, limits checked), cart lines show their add-ons and a tap changes them, lines with different add-ons stay apart, add-ons go out with the order (`addons: [{option_id, quantity}]`, the store works out the price) and come back when an order is reopened, order details show them, and the barista ticket prints after the sale receipt (not on a reprint) when the store turned it on. Needs the web POS commits of Dec 15 on the store. `flutter analyze` clean, `flutter test` 41/41 (new `test/drink_addons_test.dart`). Not tried on a phone yet.
+
+**Dec 12, 2026:** **1.0.4 released and live**; till counts by bills and coins, daily cash counts, full-screen closing with the cash breakdown.
 **Repository:** `https://github.com/freddy101e/devlynq-pos-mobile`, branch `main`. Locally it is checked out at `C:\wamp64\www\mixsip-studio\mobile`, inside the web POS folder, which ignores it.
 **Read with:** `README.md` (screens, printing, build and release steps). For the server side, see the web POS repository's `HANDOFF.md`, `DEVLYNQ_POS_GUIDE.md` and `docs/MOBILE_APP_PLAN.md`, one folder up.
 
@@ -43,6 +45,7 @@ This file says where the app stands right now. Any AI tool (Claude Code, Codex, 
 | `f57d708` | DevLynq logo as the app icon (Android, iOS, web) and on the Link and launch screens. |
 | `3f865eb` | Link screen redesign: the logo on a white tile over a soft blue wash. |
 | `f116174` | Version 1.0.1. |
+| Dec 15 | Drink add-ons (`lib/features/pos/addons.dart`, `addons_sheet.dart`), session `pos.features`, barista ticket printing (`ReceiptLayout.barista`). For 1.0.6. |
 | (Dec 8) | `DEV_IP`: development builds can reach the local store from a real phone, not only the emulator. Made outside this Claude Code session and committed by Claude Code. |
 | (Dec 8) | Version 1.0.2: **Network printers** (Settings → Printer → Network: IP + port, Save and print a test), with `test/network_printing_test.dart`. |
 | (Dec 8) | Version 1.0.3: **USB printer fixes** in `UsbPrinterBridge.kt`. (1) The USB permission request is now mutable on Android 12+, so the answer reaches the app (it was stuck on "already in progress"). A prompt left unanswered stops blocking after 30 s. (2) Network adapters, hubs, storage and input devices are no longer listed as printers; printer-class devices are listed first; USB serial (CDC-ACM) printers are supported. |
@@ -72,6 +75,8 @@ The first five came from the web POS repository's `mobile/` folder, history kept
 - Matching backend: "Reconcile cash drawers and provide transaction receipts". Deploy its migration, balance repair command and rebuilt route cache before the signed 1.0.4 release. Nothing pushed or deployed.
 
 ## 4. Pending (priority order)
+
+**Dec 15:** raise the version to 1.0.6+7, build the signed APK and upload it on Operator → Mobile app (owner's go-ahead first). Then check on a phone: a drink with a required group, changing add-ons on a cart line, holding and reopening, printing the receipt and the barista ticket on the Rongta.
 
 **Alignment checkpoint — Dec 11, Codex (updated after implementation):**
 
