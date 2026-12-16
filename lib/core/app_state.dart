@@ -7,7 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api.dart';
 import 'models.dart';
 
-const appVersion = '1.0.5';
+const appVersion = '1.0.6';
 
 @immutable
 class AppState {
