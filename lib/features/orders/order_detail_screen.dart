@@ -10,6 +10,7 @@ import '../../widgets/common.dart';
 import '../pos/addons.dart';
 import '../pos/open_orders_sheet.dart';
 import '../pos/pos_actions.dart';
+import '../pos/pos_models.dart';
 import '../pos/pos_screen.dart';
 import 'order_history.dart';
 import 'order_workflows.dart';
@@ -295,6 +296,11 @@ class OrderSummaryCard extends StatelessWidget {
               'Paid ${shortDate(order['paid_at']?.toString())}',
               style: TextStyle(color: pos.muted, fontSize: 12),
             ),
+          if (loyaltyCardAnswers.containsKey(order['loyalty_card_status']))
+            Text(
+              'Loyalty card: ${loyaltyCardAnswers[order['loyalty_card_status']]}',
+              style: TextStyle(color: pos.muted, fontSize: 12),
+            ),
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -414,6 +420,13 @@ class OrderDetailsBody extends StatelessWidget {
                             Text(
                               '+ ${CartAddon.listFrom(line['addons']).map((a) => a.label).join(' · ')}',
                               style: TextStyle(color: pos.muted, fontSize: 12),
+                            ),
+                          ],
+                          if (freeReasons.containsKey(line['complimentary_reason'])) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              '${freeReasons[line['complimentary_reason']]} · Free',
+                              style: TextStyle(color: pos.positive, fontSize: 12, fontWeight: FontWeight.w700),
                             ),
                           ],
                         ],

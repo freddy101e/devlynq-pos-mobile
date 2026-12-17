@@ -241,7 +241,15 @@ class Session {
     this.cashDenominations = defaultCashDenominations,
     this.addonsOn = false,
     this.baristaTicket = false,
+    this.freeItemsOn = false,
+    this.loyaltyCardsOn = false,
   });
+
+  /// Lines can be given free: birthday treat or loyalty reward (store Settings → Features → Rewards).
+  final bool freeItemsOn;
+
+  /// Ask about the loyalty card when a sale is paid in full (on only between the store's dates).
+  final bool loyaltyCardsOn;
 
   /// Drink add-ons are on (store Settings → Features).
   final bool addonsOn;
@@ -299,6 +307,8 @@ class Session {
       },
       addonsOn: ((json['pos'] as Map?)?['features'] as Map?)?['addons'] == true,
       baristaTicket: ((json['pos'] as Map?)?['features'] as Map?)?['barista_ticket'] == true,
+      freeItemsOn: ((json['pos'] as Map?)?['features'] as Map?)?['free_items'] == true,
+      loyaltyCardsOn: ((json['pos'] as Map?)?['features'] as Map?)?['loyalty_cards'] == true,
     );
   }
 }

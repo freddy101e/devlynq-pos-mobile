@@ -98,6 +98,14 @@ class PosProduct {
   }
 }
 
+/// Why a line is free (store Settings → Features → Rewards), as the store names it.
+const freeReasons = {'birthday': 'Birthday treat', 'loyalty_card': 'Loyalty reward'};
+
+/// Loyalty card answers kept on a sale paid in full.
+const loyaltyCardAnswers = {'received': 'Card received', 'given': 'Card given', 'skipped': 'Not asked / continued'};
+
+const _keep = Object();
+
 @immutable
 class CartLine {
   const CartLine({
@@ -108,7 +116,14 @@ class CartLine {
     required this.quantity,
     required this.price,
     this.addons = const [],
+    this.freeReason,
   });
+
+  /// Set when the line is given free ('birthday' or 'loyalty_card'). [price] stays the
+  /// regular price (shown as "was"); the line costs nothing and the store prices it at 0.
+  final String? freeReason;
+
+  bool get isFree => freeReason != null;
 
   /// Drink add-ons; [price] already includes them.
   final List<CartAddon> addons;
@@ -120,10 +135,10 @@ class CartLine {
   final double quantity;
   final double price;
 
-  double get total => price * quantity;
-  String get key => '$productId:${unit.id}:${addonsKey(addons)}';
+  double get total => isFree ? 0 : price * quantity;
+  String get key => '$productId:${unit.id}:${addonsKey(addons)}${isFree ? ':free:$freeReason' : ''}';
 
-  CartLine copyWith({double? quantity, List<CartAddon>? addons, double? price}) => CartLine(
+  CartLine copyWith({double? quantity, List<CartAddon>? addons, double? price, Object? freeReason = _keep}) => CartLine(
         productId: productId,
         name: name,
         categoryId: categoryId,
@@ -131,6 +146,7 @@ class CartLine {
         quantity: quantity ?? this.quantity,
         price: price ?? this.price,
         addons: addons ?? this.addons,
+        freeReason: identical(freeReason, _keep) ? this.freeReason : freeReason as String?,
       );
 
   Map<String, dynamic> toOrder() => {
@@ -138,9 +154,11 @@ class CartLine {
         'unit_quantity_id': unit.id,
         'unit_id': unit.unitId,
         'quantity': quantity,
-        'unit_price': price,
+        'unit_price': isFree ? 0 : price,
         'total_price': total,
         'addons': [for (final a in addons) a.toOrder()],
+        // Always sent, so a saved free line charged again is saved as charged.
+        'complimentary_reason': freeReason,
       };
 }
 
@@ -154,7 +172,11 @@ class Cart {
     this.orderCode,
     this.paidBefore = 0,
     this.previousPayments = const [],
+    this.loyaltyCard,
   });
+
+  /// The answer to the loyalty card question ('received', 'given', 'skipped'), once asked.
+  final String? loyaltyCard;
 
   /// Payments already on an opened order; they must be sent back with their ids.
   final List<Map<String, dynamic>> previousPayments;
@@ -180,6 +202,7 @@ class Cart {
     int? customerId,
     String? customerName,
     bool clearCustomer = false,
+    String? loyaltyCard,
   }) =>
       Cart(
         lines: lines ?? this.lines,
@@ -189,6 +212,7 @@ class Cart {
         orderCode: orderCode,
         paidBefore: paidBefore,
         previousPayments: previousPayments,
+        loyaltyCard: loyaltyCard ?? this.loyaltyCard,
       );
 
   /// The order as the store's POS expects it. [payments] are the new ones.
@@ -205,6 +229,7 @@ class Cart {
         if (hold) 'payment_status': 'hold',
         if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
         'register_id': ?registerId,
+        'loyalty_card_status': ?loyaltyCard,
       };
 }
 
@@ -254,6 +279,34 @@ class CartController extends Notifier<Cart> {
     state = state.copyWith(lines: lines);
   }
 
+  /// Gives [quantity] units of a line free for [reason]; fewer than the whole line splits
+  /// it (the rest stays at the regular price). A null [reason] charges the line again.
+  void makeFree(String key, String? reason, {double? quantity}) {
+    final lines = <CartLine>[];
+    void put(CartLine line) {
+      final same = lines.indexWhere((x) => x.key == line.key);
+      if (same >= 0) {
+        lines[same] = lines[same].copyWith(quantity: lines[same].quantity + line.quantity);
+      } else {
+        lines.add(line);
+      }
+    }
+
+    for (final l in state.lines) {
+      if (l.key != key) {
+        put(l);
+      } else if (reason == null || quantity == null || quantity >= l.quantity) {
+        put(l.copyWith(freeReason: reason));
+      } else {
+        put(l.copyWith(quantity: l.quantity - quantity));
+        put(l.copyWith(quantity: quantity, freeReason: reason));
+      }
+    }
+    state = state.copyWith(lines: lines);
+  }
+
+  void setLoyaltyCard(String answer) => state = state.copyWith(loyaltyCard: answer);
+
   void setQuantity(String key, double quantity) {
     state = state.copyWith(
       lines: [
@@ -287,8 +340,10 @@ class CartController extends Notifier<Cart> {
               stock: 0,
             ),
             quantity: toDouble(p['quantity']),
-            price: toDouble(p['unit_price']),
+            // A free line comes back at 0; keep its regular price so it can be charged again.
+            price: freeReasons.containsKey(p['complimentary_reason']) ? toDouble(p['complimentary_unit_price']) : toDouble(p['unit_price']),
             addons: CartAddon.listFrom(p['addons']),
+            freeReason: freeReasons.containsKey(p['complimentary_reason']) ? p['complimentary_reason'].toString() : null,
           ),
     ];
     final previous = [for (final p in (order['payments'] as List? ?? const [])) Map<String, dynamic>.from(p as Map)];
@@ -301,6 +356,7 @@ class CartController extends Notifier<Cart> {
       orderId: toInt(order['id']),
       orderCode: order['code']?.toString(),
       paidBefore: paid,
+      loyaltyCard: loyaltyCardAnswers.containsKey(order['loyalty_card_status']) ? order['loyalty_card_status'].toString() : null,
     );
   }
 }

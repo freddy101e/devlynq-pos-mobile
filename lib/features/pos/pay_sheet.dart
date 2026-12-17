@@ -95,6 +95,11 @@ class _PaySheetState extends ConsumerState<PaySheet> {
         ),
       );
       if (ok != true) return;
+    } else if (session.loyaltyCardsOn && cart.loyaltyCard == null && cart.due > 0) {
+      // Store Settings → Features → Rewards: a sale paid in full asks about the card once.
+      final answer = await showLoyaltyCardDialog(context);
+      if (answer == null || !mounted) return;
+      ref.read(cartProvider.notifier).setLoyaltyCard(answer);
     }
 
     setState(() {
@@ -432,4 +437,29 @@ class _SaleDoneState extends ConsumerState<_SaleDone> {
       ),
     );
   }
+}
+
+/// The loyalty card question (store Settings → Features → Rewards): 'received',
+/// 'given' or 'skipped', or null to go back to the order.
+Future<String?> showLoyaltyCardDialog(BuildContext context) {
+  return showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Ask about a loyalty card'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Ask the customer for their loyalty card. If they don\'t have one, offer them a new card.'),
+          const SizedBox(height: 18),
+          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => Navigator.of(context).pop('received'), child: const Text('Loyalty card received')),
+          const SizedBox(height: 8),
+          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => Navigator.of(context).pop('given'), child: const Text('Loyalty card given')),
+          const SizedBox(height: 8),
+          OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => Navigator.of(context).pop('skipped'), child: const Text('Continue anyway')),
+        ],
+      ),
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back to the order'))],
+    ),
+  );
 }

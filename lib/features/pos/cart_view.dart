@@ -9,6 +9,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import 'addons_sheet.dart';
+import 'free_item_sheet.dart';
 import 'pay_sheet.dart';
 import 'pos_actions.dart';
 import 'pos_models.dart';
@@ -227,12 +228,18 @@ class _CartLineRow extends ConsumerWidget {
     if (picked != null) ref.read(cartProvider.notifier).setAddons(line.key, picked);
   }
 
+  Future<void> _editFree(BuildContext context, WidgetRef ref) async {
+    final choice = await showFreeItemSheet(context, line: line);
+    if (choice != null) ref.read(cartProvider.notifier).makeFree(line.key, choice.reason, quantity: choice.quantity);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pos = Pos.of(context);
     final money = ref.watch(currencyProvider);
     final cart = ref.read(cartProvider.notifier);
     final addonsOn = ref.watch(appProvider.select((s) => s.session?.addonsOn == true));
+    final freeOn = ref.watch(appProvider.select((s) => s.session?.freeItemsOn == true));
     return Dismissible(
       key: ValueKey(line.key),
       direction: DismissDirection.endToStart,
@@ -256,10 +263,23 @@ class _CartLineRow extends ConsumerWidget {
                 children: [
                   Text(line.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
-                  Text(
-                    '${line.unit.name.isEmpty ? '' : '${line.unit.name} · '}${money.format(line.price)} each',
-                    style: TextStyle(color: pos.muted, fontSize: 13, fontFeatures: tabular),
-                  ),
+                  if (line.isFree)
+                    InkWell(
+                      onTap: () => _editFree(context, ref),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          '${freeReasons[line.freeReason] ?? 'Free'} · Free (was ${money.format(line.price)})',
+                          style: TextStyle(color: pos.positive, fontSize: 13, fontWeight: FontWeight.w700, fontFeatures: tabular),
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      '${line.unit.name.isEmpty ? '' : '${line.unit.name} · '}${money.format(line.price)} each',
+                      style: TextStyle(color: pos.muted, fontSize: 13, fontFeatures: tabular),
+                    ),
                   if (line.addons.isNotEmpty || addonsOn)
                     InkWell(
                       onTap: addonsOn ? () => _editAddons(context, ref) : null,
@@ -270,6 +290,15 @@ class _CartLineRow extends ConsumerWidget {
                           line.addons.isEmpty ? '+ Add-ons' : line.addons.map((a) => a.label).join(' · '),
                           style: TextStyle(color: pos.accent, fontSize: 13, fontWeight: FontWeight.w600),
                         ),
+                      ),
+                    ),
+                  if (freeOn && !line.isFree && line.quantity >= 1)
+                    InkWell(
+                      onTap: () => _editFree(context, ref),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text('Make free', style: TextStyle(color: pos.accent, fontSize: 13, fontWeight: FontWeight.w600)),
                       ),
                     ),
                   const SizedBox(height: 8),
