@@ -11,7 +11,7 @@ import 'models.dart';
 /// Android reports for the installed APK, so the update check never disagrees
 /// with what is really installed; this value is the fallback (web, tests).
 /// Keep it equal to `pubspec.yaml`.
-String appVersion = '1.0.7';
+String appVersion = '1.0.8';
 
 @immutable
 class AppState {
