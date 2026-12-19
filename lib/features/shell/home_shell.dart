@@ -41,10 +41,28 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
   late final AppLifecycleListener _lifecycle;
 
+  /// Versions already announced since the app was opened, so the notice shows
+  /// once per launch (not on every resume or after signing in again).
+  static final _announced = <String>{};
+
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: () => ref.read(appProvider.notifier).refreshStoreInfo());
+    // The saved store already knows the last version it offered; the quiet
+    // refresh at launch and on resume brings newer ones.
+    ref.listenManual<LatestApp?>(
+      appProvider.select((app) => app.store?.info.latestApp),
+      (_, latest) => _announce(latest),
+      fireImmediately: true,
+    );
+  }
+
+  void _announce(LatestApp? latest) {
+    if (latest == null || !latest.newerThan(appVersion) || !_announced.add(latest.version)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showAppUpdateDialog(context, latest);
+    });
   }
 
   @override
@@ -114,6 +132,65 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     'register' => 'Register',
     _ => m.label,
   };
+}
+
+/// "Version X is available": Download (Android) or Later. Without Android
+/// installs it points to Settings → App updates.
+Future<void> showAppUpdateDialog(BuildContext context, LatestApp latest) {
+  final size = latest.sizeLabel.isEmpty ? '' : ' (${latest.sizeLabel})';
+  return showDialog<void>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      icon: const Icon(Icons.system_update),
+      title: const Text('Update available'),
+      content: Text(
+        'Version ${latest.version}$size of DevLynq POS is ready. You have $appVersion.\n\n'
+        '${canInstallAppUpdates ? 'Your store and sign-in stay as they are. ' : ''}'
+        'You can also update later from Settings → App updates.',
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(dialog).pop(), child: const Text('Later')),
+        if (canInstallAppUpdates)
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.of(dialog).pop();
+              downloadAppUpdate(context, latest);
+            },
+            icon: const Icon(Icons.download),
+            label: Text('Download ${latest.version}'),
+          ),
+      ],
+    ),
+  );
+}
+
+/// On More, under the profile card, while the store offers a newer version.
+class AppUpdateBanner extends ConsumerWidget {
+  const AppUpdateBanner({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final latest = ref.watch(appProvider.select((app) => app.store?.info.latestApp));
+    if (latest == null || !latest.newerThan(appVersion)) return const SizedBox.shrink();
+    final pos = Pos.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Material(
+        color: pos.accent.withValues(alpha: 0.10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(pos.radius),
+          side: BorderSide(color: pos.accent.withValues(alpha: 0.35)),
+        ),
+        child: ListTile(
+          leading: Icon(Icons.system_update, color: pos.accent),
+          title: Text('Update available: ${latest.version}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text('You have $appVersion. Tap to update.', style: TextStyle(color: pos.muted, fontSize: 13)),
+          trailing: Icon(Icons.chevron_right, color: pos.muted),
+          onTap: () => showAppUpdateDialog(context, latest),
+        ),
+      ),
+    );
+  }
 }
 
 /// The areas matching a search: every word must appear in the area's name or
@@ -210,6 +287,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
               ),
             ),
           ),
+          const AppUpdateBanner(),
           if (modules.length > 1) ...[
             const SizedBox(height: 14),
             TextField(

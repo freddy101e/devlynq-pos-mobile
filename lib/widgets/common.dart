@@ -154,22 +154,25 @@ class PanelSection extends StatelessWidget {
               ],
             ),
           ),
-        Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: pos.panel,
-            border: Border.all(color: pos.hairline),
+        // A Material (not a coloured box) so list rows inside show their tap ripple.
+        Material(
+          color: pos.panel,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: pos.hairline),
             borderRadius: BorderRadius.circular(pos.radius),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) Divider(height: 1, color: pos.softHairline),
-                children[i],
+          child: Padding(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: pos.softHairline),
+                  children[i],
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],

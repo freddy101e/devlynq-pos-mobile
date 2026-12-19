@@ -385,6 +385,15 @@ class _PrinterPickerState extends ConsumerState<_PrinterPicker> {
   }
 }
 
+/// The app installs updates itself only on Android (the APK opens in the browser).
+bool get canInstallAppUpdates => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// Opens the store's APK in the browser, which downloads it to install.
+Future<void> downloadAppUpdate(BuildContext context, LatestApp latest) async {
+  final opened = await launchUrl(Uri.parse(latest.downloadUrl), mode: LaunchMode.externalApplication);
+  if (!opened && context.mounted) showMessage(context, 'Could not open the download. Open ${latest.downloadUrl} in your browser.');
+}
+
 /// Settings → App updates: the installed version, the newest one the store
 /// offers, and a button that downloads it in the browser to install.
 class AppUpdatesSection extends ConsumerStatefulWidget {
@@ -414,17 +423,12 @@ class _AppUpdatesSectionState extends ConsumerState<AppUpdatesSection> {
     }
   }
 
-  Future<void> _download(LatestApp latest) async {
-    final opened = await launchUrl(Uri.parse(latest.downloadUrl), mode: LaunchMode.externalApplication);
-    if (!opened && mounted) showMessage(context, 'Could not open the download. Open ${latest.downloadUrl} in your browser.');
-  }
-
   @override
   Widget build(BuildContext context) {
     final pos = Pos.of(context);
     final latest = ref.watch(appProvider.select((app) => app.store?.info.latestApp));
     final update = latest != null && latest.newerThan(appVersion);
-    final canInstall = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final canInstall = canInstallAppUpdates;
 
     final String status;
     if (latest == null) {
@@ -456,7 +460,7 @@ class _AppUpdatesSectionState extends ConsumerState<AppUpdatesSection> {
             children: [
               if (update && canInstall)
                 FilledButton.icon(
-                  onPressed: () => _download(latest),
+                  onPressed: () => downloadAppUpdate(context, latest),
                   icon: const Icon(Icons.download),
                   label: Text('Download ${latest.version}'),
                 ),
