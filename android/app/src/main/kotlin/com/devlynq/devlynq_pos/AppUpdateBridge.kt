@@ -17,6 +17,9 @@ import java.io.File
 class AppUpdateBridge(private val activity: Activity) {
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "installedVersion" -> result.success(
+                activity.packageManager.getPackageInfo(activity.packageName, 0).versionName
+            )
             "updatesDir" -> {
                 val dir = File(activity.cacheDir, "updates")
                 dir.mkdirs()

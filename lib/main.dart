@@ -7,11 +7,20 @@ import 'core/models.dart';
 import 'core/theme.dart';
 import 'features/auth/sign_in_screen.dart';
 import 'features/link/link_screen.dart';
+import 'features/settings/app_update_install.dart';
+import 'features/settings/settings_screen.dart' show canInstallAppUpdates;
 import 'features/shell/home_shell.dart';
 import 'widgets/common.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (canInstallAppUpdates) {
+    try {
+      appVersion = await AppInstaller.installedVersion() ?? appVersion;
+    } catch (_) {
+      // Keep the built-in version.
+    }
+  }
   runApp(const ProviderScope(child: DevLynqApp()));
 }
 

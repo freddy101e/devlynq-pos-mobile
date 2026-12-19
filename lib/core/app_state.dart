@@ -7,7 +7,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api.dart';
 import 'models.dart';
 
-const appVersion = '1.0.7';
+/// The installed version. On Android `main()` replaces it with the version
+/// Android reports for the installed APK, so the update check never disagrees
+/// with what is really installed; this value is the fallback (web, tests).
+/// Keep it equal to `pubspec.yaml`.
+String appVersion = '1.0.7';
 
 @immutable
 class AppState {

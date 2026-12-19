@@ -23,6 +23,8 @@ Future<void> installAppUpdate(BuildContext context, LatestApp latest) {
 class AppInstaller {
   static const _channel = MethodChannel('devlynq_pos/updates');
 
+  /// The versionName Android has for the installed APK.
+  static Future<String?> installedVersion() => _channel.invokeMethod<String>('installedVersion');
   static Future<String> updatesDir() async => (await _channel.invokeMethod<String>('updatesDir'))!;
   static Future<bool> canInstall() async => (await _channel.invokeMethod<bool>('canInstall')) ?? false;
   static Future<void> openInstallSettings() => _channel.invokeMethod('openInstallSettings');
