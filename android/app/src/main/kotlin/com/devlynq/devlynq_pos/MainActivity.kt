@@ -37,6 +37,9 @@ class MainActivity : FlutterActivity() {
         usbPrinting = UsbPrinterBridge(this, executor)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result -> handleMethod(call, result) }
+        val updates = AppUpdateBridge(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "devlynq_pos/updates")
+            .setMethodCallHandler { call, result -> updates.handle(call, result) }
     }
 
     override fun onDestroy() {

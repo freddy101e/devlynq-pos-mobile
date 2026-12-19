@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../main.dart';
 import '../../printing/printer.dart';
 import '../../widgets/common.dart';
+import 'app_update_install.dart';
 import 'stores_sheet.dart';
 
 final myDevicesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
@@ -385,10 +386,11 @@ class _PrinterPickerState extends ConsumerState<_PrinterPicker> {
   }
 }
 
-/// The app installs updates itself only on Android (the APK opens in the browser).
+/// The app installs updates itself only on Android.
 bool get canInstallAppUpdates => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-/// Opens the store's APK in the browser, which downloads it to install.
+/// Opens the store's APK in the browser, which downloads it to install. The
+/// fallback when the in-app download fails (`installAppUpdate`).
 Future<void> downloadAppUpdate(BuildContext context, LatestApp latest) async {
   final opened = await launchUrl(Uri.parse(latest.downloadUrl), mode: LaunchMode.externalApplication);
   if (!opened && context.mounted) showMessage(context, 'Could not open the download. Open ${latest.downloadUrl} in your browser.');
@@ -460,9 +462,9 @@ class _AppUpdatesSectionState extends ConsumerState<AppUpdatesSection> {
             children: [
               if (update && canInstall)
                 FilledButton.icon(
-                  onPressed: () => downloadAppUpdate(context, latest),
-                  icon: const Icon(Icons.download),
-                  label: Text('Download ${latest.version}'),
+                  onPressed: () => installAppUpdate(context, latest),
+                  icon: const Icon(Icons.system_update),
+                  label: Text('Update to ${latest.version}'),
                 ),
               OutlinedButton.icon(
                 onPressed: _checking ? null : _check,
@@ -478,8 +480,8 @@ class _AppUpdatesSectionState extends ConsumerState<AppUpdatesSection> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
             child: Text(
-              'Your browser downloads the update. Open the file when it finishes and tap Update. '
-              'Android may ask once to allow installs from your browser. Your store and sign-in stay as they are.',
+              'The app downloads the update, then Android asks you to tap Update. '
+              'The first time, Android also asks to allow installs from DevLynq POS. Your store and sign-in stay as they are.',
               style: TextStyle(color: pos.muted, fontSize: 13),
             ),
           ),

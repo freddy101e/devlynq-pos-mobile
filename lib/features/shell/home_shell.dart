@@ -12,6 +12,7 @@ import '../orders/orders_screen.dart';
 import '../pos/pos_screen.dart';
 import '../register/register_screen.dart';
 import '../reports/reports_screen.dart';
+import '../settings/app_update_install.dart';
 import '../settings/settings_screen.dart';
 
 /// The screen for an area of the system.
@@ -154,10 +155,10 @@ Future<void> showAppUpdateDialog(BuildContext context, LatestApp latest) {
           FilledButton.icon(
             onPressed: () {
               Navigator.of(dialog).pop();
-              downloadAppUpdate(context, latest);
+              installAppUpdate(context, latest);
             },
-            icon: const Icon(Icons.download),
-            label: Text('Download ${latest.version}'),
+            icon: const Icon(Icons.system_update),
+            label: Text('Update to ${latest.version}'),
           ),
       ],
     ),
