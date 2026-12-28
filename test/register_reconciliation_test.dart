@@ -35,10 +35,11 @@ class RegisterApi extends Api {
   /// Opening $50 + cash sales $25 − change $5 + cash in $10 − cash out $20 = $60; $30 on card.
   static const summary = {
     'register': {'id': 1, 'name': 'Till 1'},
+    'opening_id': 12,
     'opened_at': '2026-12-12T09:00:00-06:00',
     'opened_by': 'cashier',
     'opening_counts': null,
-    'cash': {'opening': 50, 'sales': 25, 'change': 5, 'refunds': 0, 'cash_in': 10, 'cash_out': 20, 'expected': 60, 'other': 0},
+    'cash': {'opening': 50, 'sales': 25, 'change': 5, 'sales_after_change': 20, 'refunds': 0, 'cash_in': 10, 'cash_out': 20, 'expected': 60, 'other': 0},
     'payments': [
       {'label': 'Cash', 'identifier': 'cash-payment', 'is_cash': true, 'count': 1, 'net': 20, 'entries': []},
       {
@@ -109,8 +110,14 @@ void main() {
     expect(api.calls, ['registers/1/closing-summary']);
     expect(find.text('Close Till 1'), findsOneWidget);
     expect(find.text('Cash that should be in the drawer'), findsOneWidget);
-    expect(find.text(r'+ $25.00'), findsOneWidget);
+    expect(find.text('Cash sales after change'), findsOneWidget);
+    expect(find.text(r'+ $20.00'), findsOneWidget);
+    expect(find.text(r'+ $25.00'), findsNothing);
+    await tester.tap(find.text('Cash sales after change'));
+    await tester.pumpAndSettle();
     expect(find.text(r'− $5.00'), findsOneWidget);
+    await tester.tap(find.text('Cash sales after change'));
+    await tester.pumpAndSettle();
     expect(find.text(r'+ $10.00'), findsOneWidget);
     expect(find.text(r'− $20.00'), findsOneWidget);
     expect(find.text('Expected in the drawer'), findsOneWidget);
@@ -149,12 +156,23 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('close-register')));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: confirmation, matching: find.text('Close register')));
+    final approve = find.widgetWithText(FilledButton, 'Approve and close');
+    expect(tester.widget<FilledButton>(approve).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Explain the cash difference'), 'Recount confirmed a shortage');
+    await tester.enterText(find.widgetWithText(TextField, 'Manager username'), 'manager');
+    await tester.enterText(find.widgetWithText(TextField, 'Manager password'), 'test-password');
+    await tester.pumpAndSettle();
+    await tester.tap(approve);
     await tester.pumpAndSettle();
 
     expect(api.calls.last, 'registers/close/1');
     final body = api.bodies.single as Map;
     expect(body['amount'], 58);
+    expect(body['opening_id'], 12);
+    expect(body['expected_cash'], 60);
+    expect(body['variance_reason'], 'Recount confirmed a shortage');
+    expect(body['manager_username'], 'manager');
+    expect(body['password'], 'test-password');
     expect(body['counts'], [
       {'value': 50.0, 'quantity': 1},
       {'value': 5.0, 'quantity': 1},

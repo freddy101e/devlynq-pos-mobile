@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
@@ -18,7 +19,7 @@ List<Map<String, dynamic>> _list(Object? value) => [
 
 /// Closing a till, full screen: what should be in the drawer and why (opening, cash sales, change,
 /// cash refunds, cash in and out), the sales that are not cash, then the bill and coin count.
-/// Pops the count request (`counts`, `amount`, `description`) after the cashier confirms.
+/// Returns the saved closing after the server accepts the count.
 class CloseRegisterScreen extends ConsumerStatefulWidget {
   const CloseRegisterScreen({super.key, required this.registerId, required this.name, required this.balance});
 
@@ -37,6 +38,7 @@ class _CloseRegisterScreenState extends ConsumerState<CloseRegisterScreen> {
     for (final d in ref.read(appProvider).session!.cashDenominations) d: TextEditingController(),
   };
   final _description = TextEditingController();
+  bool _closing = false;
 
   @override
   void dispose() {
@@ -47,32 +49,41 @@ class _CloseRegisterScreenState extends ConsumerState<CloseRegisterScreen> {
     super.dispose();
   }
 
-  Future<void> _close(double expected) async {
+  Future<void> _close(double expected, int? openingId) async {
     final quantities = countQuantities(_fields);
     final counted = cashCountTotal(quantities);
     final money = ref.read(currencyProvider);
-    final sure = await showDialog<bool>(
+    final needsApproval = (counted * 100).round() != (expected * 100).round();
+    final approval = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Close ${widget.name}?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (counted == 0 && expected > 0) const Text('Nothing was counted.'),
-            ValueRow(label: 'Expected cash', value: money.format(expected)),
-            ValueRow(label: 'Counted cash', value: money.format(counted)),
-            ValueRow(label: 'Over / short', value: overShortText(counted - expected, money)),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep counting')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Close register')),
-        ],
+      builder: (context) => _CloseConfirmation(
+        title: 'Close ${widget.name}?',
+        expected: expected,
+        counted: counted,
+        money: money,
+        needsApproval: needsApproval,
+        supportsApproval: openingId != null,
       ),
     );
-    if (sure == true && mounted) {
-      Navigator.of(context).pop(countRequest(quantities, _description.text));
+    if (approval == null || !mounted) return;
+
+    setState(() => _closing = true);
+    try {
+      final result = await ref
+          .read(apiProvider)
+          .post<Map>('registers/close/${widget.registerId}', {
+            ...countRequest(quantities, _description.text),
+            'opening_id': ?openingId,
+            if (openingId != null) 'expected_cash': expected,
+            ...approval,
+          });
+      if (mounted) Navigator.of(context).pop(Map<String, dynamic>.from(result));
+    } catch (error) {
+      if (!mounted) return;
+      showMessage(context, ApiException.from(error).message);
+      ref.invalidate(closingSummaryProvider(widget.registerId));
+    } finally {
+      if (mounted) setState(() => _closing = false);
     }
   }
 
@@ -109,7 +120,7 @@ class _CloseRegisterScreenState extends ConsumerState<CloseRegisterScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'The breakdown could not be loaded. The expected cash is the till\'s balance.',
+                              'Reload the drawer breakdown before closing the register.',
                               style: TextStyle(color: pos.muted),
                             ),
                           ),
@@ -172,7 +183,9 @@ class _CloseRegisterScreenState extends ConsumerState<CloseRegisterScreen> {
                     const SizedBox(width: 12),
                     FilledButton.icon(
                       key: const ValueKey('close-register'),
-                      onPressed: () => _close(expected),
+                      onPressed: _closing || summary.isLoading || cash == null
+                          ? null
+                          : () => _close(expected, toInt(data?['opening_id'])),
                       icon: const Icon(Icons.lock_outline),
                       label: const Text('Close register'),
                     ),
@@ -183,6 +196,120 @@ class _CloseRegisterScreenState extends ConsumerState<CloseRegisterScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CloseConfirmation extends StatefulWidget {
+  const _CloseConfirmation({
+    required this.title,
+    required this.expected,
+    required this.counted,
+    required this.money,
+    required this.needsApproval,
+    required this.supportsApproval,
+  });
+
+  final String title;
+  final double expected;
+  final double counted;
+  final Currency money;
+  final bool needsApproval;
+  final bool supportsApproval;
+
+  @override
+  State<_CloseConfirmation> createState() => _CloseConfirmationState();
+}
+
+class _CloseConfirmationState extends State<_CloseConfirmation> {
+  String _reason = '';
+  String _username = '';
+  String _password = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final canClose =
+        !widget.needsApproval ||
+        (widget.supportsApproval &&
+            _reason.trim().isNotEmpty &&
+            _username.trim().isNotEmpty &&
+            _password.isNotEmpty);
+    return AlertDialog(
+      title: Text(widget.title),
+      scrollable: true,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.counted == 0 && widget.expected > 0)
+            const Text('Nothing was counted.'),
+          ValueRow(
+            label: 'Expected cash',
+            value: widget.money.format(widget.expected),
+          ),
+          ValueRow(
+            label: 'Counted cash',
+            value: widget.money.format(widget.counted),
+          ),
+          ValueRow(
+            label: 'Over / short',
+            value: overShortText(
+              widget.counted - widget.expected,
+              widget.money,
+            ),
+          ),
+          if (widget.needsApproval)
+            if (widget.supportsApproval) ...[
+              const SizedBox(height: 12),
+              const Text('Manager approval required'),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Explain the cash difference',
+                ),
+                maxLength: 1000,
+                onChanged: (value) => setState(() => _reason = value),
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Manager username',
+                ),
+                maxLength: 255,
+                autocorrect: false,
+                onChanged: (value) => setState(() => _username = value),
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Manager password',
+                ),
+                maxLength: 255,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                onChanged: (value) => setState(() => _password = value),
+              ),
+            ] else
+              const Text('Update the store to approve a cash difference.'),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Keep counting'),
+        ),
+        FilledButton(
+          onPressed: canClose
+              ? () => Navigator.pop(context, <String, dynamic>{
+                  if (widget.needsApproval) ...{
+                    'variance_reason': _reason.trim(),
+                    'manager_username': _username.trim(),
+                    'password': _password,
+                  },
+                })
+              : null,
+          child: Text(
+            widget.needsApproval ? 'Approve and close' : 'Close register',
+          ),
+        ),
+      ],
     );
   }
 }
@@ -225,7 +352,7 @@ class _ExpectedCard extends ConsumerWidget {
   }
 }
 
-/// Opening + cash sales − change − cash refunds + cash in − cash out = expected.
+/// Opening + cash sales after change − refunds + cash in − cash out = expected.
 class _DrawerSection extends ConsumerWidget {
   const _DrawerSection({required this.summary, required this.cash});
 
@@ -239,6 +366,9 @@ class _DrawerSection extends ConsumerWidget {
     final sales = _list(summary['cash_sales']);
     final opening = _list(summary['opening_counts']).where((r) => (toInt(r['quantity']) ?? 0) > 0).toList();
     final other = toDouble(cash['other']);
+    final cashSales = cash['sales_after_change'] == null
+        ? toDouble(cash['sales']) - toDouble(cash['change'])
+        : toDouble(cash['sales_after_change']);
 
     return PanelSection(
       title: 'How the drawer adds up',
@@ -257,19 +387,17 @@ class _DrawerSection extends ConsumerWidget {
           ],
         ),
         _SumRow(
-          label: 'Cash sales',
-          amount: toDouble(cash['sales']),
-          sign: '+',
+          label: 'Cash sales after change',
+          amount: cashSales.abs(),
+          sign: cashSales < 0 ? '−' : '+',
           empty: 'No cash sales yet',
-          children: [for (final e in sales.where((e) => e['type'] == 'payment')) _entry(e, money)],
+          children: [
+            for (final e in sales.where(
+              (e) => e['type'] == 'payment' || e['type'] == 'change',
+            ))
+              _entry(e, money),
+          ],
         ),
-        if (toDouble(cash['change']) > 0)
-          _SumRow(
-            label: 'Change given',
-            amount: toDouble(cash['change']),
-            sign: '−',
-            children: [for (final e in sales.where((e) => e['type'] == 'change')) _entry(e, money)],
-          ),
         if (toDouble(cash['refunds']) > 0)
           _SumRow(
             label: 'Cash refunds',
@@ -344,7 +472,7 @@ Widget _entry(Map<String, dynamic> e, Currency money) {
   final order = e['order']?.toString();
   final note = e['description']?.toString() ?? '';
   final title = switch (e['type']) {
-    'change' => 'Change${order != null ? ' · $order' : ''}',
+    'change' => 'Change given${order != null ? ' · $order' : ''}',
     'refund' => 'Refund${order != null ? ' · $order' : ''}',
     'cash_in' || 'cash_out' => note.isNotEmpty ? note : (e['type'] == 'cash_in' ? 'Cash in' : 'Cash out'),
     _ => order ?? 'Payment',
@@ -353,7 +481,7 @@ Widget _entry(Map<String, dynamic> e, Currency money) {
   return _EntryRow(
     title: title,
     subtitle: [shortDate(e['at']?.toString()), if (by.isNotEmpty) by].where((s) => s.isNotEmpty).join(' · '),
-    amount: money.format(toDouble(e['value'])),
+    amount: '${e['type'] == 'change' ? '− ' : ''}${money.format(toDouble(e['value']))}',
   );
 }
 

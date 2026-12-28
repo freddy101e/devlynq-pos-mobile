@@ -352,6 +352,13 @@ class _SessionCard extends ConsumerWidget {
           ValueRow(label: 'Expected cash', value: money.format(toDouble(session['expected']))),
           ValueRow(label: 'Counted', value: money.format(toDouble(session['closing_total']))),
           ValueRow(label: 'Over / short', value: overShortText(difference ?? 0, money), valueColor: overShortColor(difference ?? 0, pos), strong: true),
+          if (session['variance_approval'] case final Map approval)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Text(
+                'Variance approved by ${approval['manager']}. ${approval['reason']}',
+              ),
+            ),
           if ((session['closing_note']?.toString() ?? '').isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

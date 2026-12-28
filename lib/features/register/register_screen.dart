@@ -67,12 +67,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     suggested: suggested,
                   ),
           );
-    if (input == null) return;
+    if (input == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      final result = await ref
-          .read(apiProvider)
-          .post<Map>('registers/$action/$registerId', input);
+      final result = action == 'close'
+          ? input
+          : await ref
+                .read(apiProvider)
+                .post<Map>('registers/$action/$registerId', input);
       await ref.read(appProvider.notifier).refreshSession();
       ref.invalidate(registersProvider);
       if (mounted) {
