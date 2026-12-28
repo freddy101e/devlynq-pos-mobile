@@ -138,6 +138,20 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('close-register')));
     await tester.pumpAndSettle();
 
+    final confirmation = find.byType(AlertDialog);
+    expect(find.text('Close Till 1?'), findsOneWidget);
+    expect(find.descendant(of: confirmation, matching: find.text(r'$58.00')), findsOneWidget);
+    expect(api.bodies, isEmpty);
+    await tester.tap(find.text('Keep counting'));
+    await tester.pumpAndSettle();
+    expect(api.bodies, isEmpty);
+    expect(find.text(r'Counted $58.00'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('close-register')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: confirmation, matching: find.text('Close register')));
+    await tester.pumpAndSettle();
+
     expect(api.calls.last, 'registers/close/1');
     final body = api.bodies.single as Map;
     expect(body['amount'], 58);
@@ -172,7 +186,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('close-register')));
     await tester.pumpAndSettle();
-    expect(find.text('Nothing counted'), findsOneWidget);
+    expect(find.text('Close Till 1?'), findsOneWidget);
+    expect(find.text('Nothing was counted.'), findsOneWidget);
     await tester.tap(find.text('Keep counting'));
     await tester.pumpAndSettle();
     expect(api.bodies, isEmpty);

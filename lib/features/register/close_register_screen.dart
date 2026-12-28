@@ -18,7 +18,7 @@ List<Map<String, dynamic>> _list(Object? value) => [
 
 /// Closing a till, full screen: what should be in the drawer and why (opening, cash sales, change,
 /// cash refunds, cash in and out), the sales that are not cash, then the bill and coin count.
-/// Pops the count request (`counts`, `amount`, `description`) when the cashier closes it.
+/// Pops the count request (`counts`, `amount`, `description`) after the cashier confirms.
 class CloseRegisterScreen extends ConsumerStatefulWidget {
   const CloseRegisterScreen({super.key, required this.registerId, required this.name, required this.balance});
 
@@ -50,22 +50,30 @@ class _CloseRegisterScreenState extends ConsumerState<CloseRegisterScreen> {
   Future<void> _close(double expected) async {
     final quantities = countQuantities(_fields);
     final counted = cashCountTotal(quantities);
-    if (counted == 0 && expected > 0) {
-      final money = ref.read(currencyProvider);
-      final sure = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Nothing counted'),
-          content: Text('The drawer should hold ${money.format(expected)}. Close it with ${money.format(0)} counted?'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep counting')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Close anyway')),
+    final money = ref.read(currencyProvider);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Close ${widget.name}?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (counted == 0 && expected > 0) const Text('Nothing was counted.'),
+            ValueRow(label: 'Expected cash', value: money.format(expected)),
+            ValueRow(label: 'Counted cash', value: money.format(counted)),
+            ValueRow(label: 'Over / short', value: overShortText(counted - expected, money)),
           ],
         ),
-      );
-      if (sure != true) return;
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep counting')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Close register')),
+        ],
+      ),
+    );
+    if (sure == true && mounted) {
+      Navigator.of(context).pop(countRequest(quantities, _description.text));
     }
-    if (mounted) Navigator.of(context).pop(countRequest(quantities, _description.text));
   }
 
   @override
