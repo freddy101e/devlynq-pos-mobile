@@ -275,6 +275,22 @@ class Session {
   final Map<String, dynamic>? register;
   final String? memberName;
 
+  bool get registerIsShared => register?['shareable'] == true;
+
+  bool get canCloseRegister => _registerAllows('can_close');
+
+  bool get canMoveRegisterCash => _registerAllows('can_move_cash');
+
+  bool _registerAllows(String ability) {
+    final active = register;
+    if (active == null) return false;
+    final allowed = active[ability];
+    if (allowed is bool) return allowed;
+    final opener = toInt(active['used_by']);
+    // Older servers only returned the cashier's own register and omitted its opener.
+    return opener == userId || (opener == null && !registerIsShared);
+  }
+
   bool can(String permission) => permissions.contains(permission);
   bool has(String module) => modules.any((m) => m.key == module);
   AppModule? module(String key) {

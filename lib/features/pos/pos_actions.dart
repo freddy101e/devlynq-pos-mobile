@@ -47,17 +47,39 @@ Future<SaleResult> submitCart(
   String? title,
 }) async {
   final cart = ref.read(cartProvider);
-  final session = ref.read(appProvider).session!;
   if (cart.isEmpty) throw ApiException('Add a product first.');
-  if (session.registersOn && session.register == null) {
-    throw ApiException('Open the cash register before selling. Go to More → Cash register.');
+
+  final app = ref.read(appProvider.notifier);
+  final before = ref.read(appProvider);
+  if (before.session?.registersOn == true) {
+    await app.refreshSession();
+    if (!ref.context.mounted) throw ApiException('Checkout was dismissed.');
+  }
+  final current = ref.read(appProvider);
+  final session = current.session;
+  if (session == null ||
+      session.userId != before.session?.userId ||
+      current.store?.address != before.store?.address ||
+      current.store?.token != before.store?.token) {
+    throw ApiException('Your sign-in changed. Open checkout again.');
+  }
+  final registerId = toInt(session.register?['id']);
+  if (session.registersOn && registerId == null) {
+    throw ApiException('No cash register is available. Open one under More → Cash register, or have a shared till opened, then try again.');
   }
 
   final api = ref.read(apiProvider);
-  final body = cart.toOrder(payments: payments, hold: hold, title: title, registerId: toInt(session.register?['id']));
-  final response = Map<String, dynamic>.from(
-    cart.orderId == null ? await api.post<Map>('orders', body) : await api.put<Map>('orders/${cart.orderId}', body),
-  );
+  final body = cart.toOrder(payments: payments, hold: hold, title: title, registerId: registerId);
+  final Map response;
+  try {
+    response = cart.orderId == null ? await api.post<Map>('orders', body) : await api.put<Map>('orders/${cart.orderId}', body);
+  } on ApiException catch (error) {
+    // The till can close after the session check. Refresh the UI without retrying the sale.
+    if (session.registersOn && !error.signedOut && ref.context.mounted) {
+      await app.refreshSession();
+    }
+    rethrow;
+  }
   final order = Map<String, dynamic>.from((response['data'] as Map?)?['order'] as Map? ?? const {});
   final result = SaleResult(
     orderId: toInt(order['id']) ?? 0,

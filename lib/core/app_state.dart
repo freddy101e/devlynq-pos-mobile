@@ -11,7 +11,7 @@ import 'models.dart';
 /// Android reports for the installed APK, so the update check never disagrees
 /// with what is really installed; this value is the fallback (web, tests).
 /// Keep it equal to `pubspec.yaml`.
-String appVersion = '1.0.10';
+String appVersion = '1.0.11';
 
 @immutable
 class AppState {
@@ -61,11 +61,11 @@ final appProvider = NotifierProvider<AppController, AppState>(AppController.new)
 
 /// The API of the store this device is using right now, signed in when possible.
 final apiProvider = Provider<Api>((ref) {
-  final store = ref.watch(appProvider.select((s) => s.store));
-  if (store == null) throw StateError('No store linked');
+  final (address, token) = ref.watch(appProvider.select((state) => (state.store?.address, state.store?.token)));
+  if (address == null) throw StateError('No store linked');
   return Api(
-    store.address,
-    token: store.token,
+    address,
+    token: token,
     onSignedOut: () => ref.read(appProvider.notifier).signedOutByStore(),
   );
 });
@@ -211,13 +211,16 @@ class AppController extends Notifier<AppState> {
   Future<void> refreshSession() async {
     final store = state.store;
     if (store == null || !store.signedIn) return;
+    bool stillSignedInHere() => state.store?.address == store.address && state.store?.token == store.token;
     try {
       final data = Map<String, dynamic>.from(await Api(store.address, token: store.token).get<Map>('auth/me'));
+      if (!stillSignedInHere()) return;
       final info = data['store'] is Map ? StoreInfo.fromJson(Map<String, dynamic>.from(data['store'] as Map), fallbackUrl: store.address) : null;
       if (info != null) _replace(state.store!.copyWith(info: info));
       state = state.copyWith(session: Session.fromJson(data));
       await _save();
     } on ApiException catch (error) {
+      if (!stillSignedInHere()) return;
       if (error.status == 401 || error.status == 403) {
         await _dropToken(error.message);
       } else {

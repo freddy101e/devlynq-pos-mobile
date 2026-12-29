@@ -28,6 +28,16 @@ class RegisterScreen extends ConsumerStatefulWidget {
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _busy = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ref.read(appProvider).session?.registersOn == true) {
+        ref.read(appProvider.notifier).refreshSession();
+      }
+    });
+  }
+
   Future<void> _action(
     String action,
     int registerId, {
@@ -180,57 +190,75 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'In the drawer now. Open and in use by you.',
+              session.registerIsShared
+                  ? 'In the drawer now. Open for shared sales.'
+                  : 'In the drawer now. Open and in use by you.',
               style: TextStyle(color: pos.muted),
             ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () => _action(
-                            'register-cash-in',
-                            toInt(open['id'])!,
-                            title: 'Add cash',
-                            amountLabel: 'Amount added',
-                          ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Cash in'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () => _action(
-                            'register-cash-out',
-                            toInt(open['id'])!,
-                            title: 'Take out cash',
-                            amountLabel: 'Amount taken out',
-                          ),
-                    icon: const Icon(Icons.remove),
-                    label: const Text('Cash out'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () => _action(
-                      'close',
-                      toInt(open['id'])!,
-                      title: open['name']?.toString() ?? 'register',
-                      amountLabel: 'Cash counted in the drawer',
-                      count: true,
-                      expected: toDouble(open['balance']),
+            if (!session.canMoveRegisterCash || !session.canCloseRegister) ...[
+              const SizedBox(height: 6),
+              Text(switch ((
+                session.canMoveRegisterCash,
+                session.canCloseRegister,
+              )) {
+                (false, false) =>
+                  'Only authorized staff can move cash or close this register.',
+                (false, true) => 'Only authorized staff can move cash.',
+                _ => 'Only authorized staff can close this register.',
+              }, style: TextStyle(color: pos.muted)),
+            ],
+            if (session.canMoveRegisterCash) ...[
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _action(
+                              'register-cash-in',
+                              toInt(open['id'])!,
+                              title: 'Add cash',
+                              amountLabel: 'Amount added',
+                            ),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Cash in'),
                     ),
-              child: const Text('Close the register'),
-            ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _busy
+                          ? null
+                          : () => _action(
+                              'register-cash-out',
+                              toInt(open['id'])!,
+                              title: 'Take out cash',
+                              amountLabel: 'Amount taken out',
+                            ),
+                      icon: const Icon(Icons.remove),
+                      label: const Text('Cash out'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (session.canCloseRegister) ...[
+              const SizedBox(height: 10),
+              FilledButton(
+                onPressed: _busy
+                    ? null
+                    : () => _action(
+                        'close',
+                        toInt(open['id'])!,
+                        title: open['name']?.toString() ?? 'register',
+                        amountLabel: 'Cash counted in the drawer',
+                        count: true,
+                        expected: toDouble(open['balance']),
+                      ),
+                child: const Text('Close the register'),
+              ),
+            ],
           ] else ...[
             Text(
               'No register open',
@@ -303,10 +331,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   static String _statusText(Map<String, dynamic> r, int me) =>
       switch (r['status']) {
+        'opened' when r['shareable'] == true => 'Open · shared',
         'opened' =>
           toInt(r['used_by']) == me
               ? 'Open · you'
               : 'Open · in use by someone else',
+        'closed' when r['shareable'] == true => 'Closed · shared',
         'closed' => 'Closed',
         'disabled' => 'Turned off',
         _ => r['status']?.toString() ?? '',

@@ -9,8 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class RegisterApp extends AppController {
+  RegisterApp({this.register = const {'id': 1, 'name': 'Till 1', 'balance': 60}});
+
+  final Map<String, dynamic> register;
+
   @override
-  AppState build() => const AppState(
+  AppState build() => AppState(
     ready: true,
     session: Session(
       userId: 1,
@@ -20,7 +24,7 @@ class RegisterApp extends AppController {
       permissions: {'devlynq.use.registers'},
       modules: [],
       registersOn: true,
-      register: {'id': 1, 'name': 'Till 1', 'balance': 60},
+      register: register,
     ),
   );
   @override
@@ -88,6 +92,36 @@ class RegisterApi extends Api {
 }
 
 void main() {
+  for (final canClose in [false, true]) {
+    testWidgets('shared till uses server permissions (can close: $canClose)', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appProvider.overrideWith(() => RegisterApp(register: {
+              'id': 1,
+              'name': 'Main',
+              'balance': 60,
+              'shareable': true,
+              'used_by': 2,
+              'can_close': canClose,
+              'can_move_cash': false,
+            })),
+          ],
+          child: MaterialApp(
+            theme: buildTheme(palette: StorePalette.defaultLight, brightness: Brightness.light, radius: 12),
+            home: const RegisterScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('In the drawer now. Open for shared sales.'), findsOneWidget);
+      expect(find.text('Cash in'), findsNothing);
+      expect(find.text('Cash out'), findsNothing);
+      expect(find.text('Close the register'), canClose ? findsOneWidget : findsNothing);
+    });
+  }
+
   testWidgets('closing a register shows how the drawer adds up, then counts it', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
