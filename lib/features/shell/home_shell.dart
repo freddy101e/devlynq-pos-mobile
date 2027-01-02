@@ -27,6 +27,10 @@ Widget screenFor(AppModule module) => switch (module.key) {
 };
 
 void openModule(BuildContext context, AppModule module) {
+  if (isStoreSetting(module)) {
+    openStoreSetting(context, module);
+    return;
+  }
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => screenFor(module)));
 }
 
@@ -244,7 +248,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     ];
     final groups = <String, List<AppModule>>{};
     for (final m in modules) {
-      groups.putIfAbsent(m.group, () => []).add(m);
+      if (!isStoreSetting(m)) groups.putIfAbsent(m.group, () => []).add(m);
     }
     final results = searchModules(modules, _query);
 
@@ -283,7 +287,13 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                       ],
                     ),
                   ),
-                  Icon(Icons.settings_outlined, color: pos.muted),
+                  const SizedBox(width: 8),
+                  Column(
+                    children: [
+                      Icon(Icons.settings_outlined, color: pos.accent),
+                      Text('Settings', style: TextStyle(color: pos.accent, fontSize: 12)),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -342,7 +352,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                     ),
                 ],
               ),
-          if (groups.isEmpty)
+          if (modules.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 40),
               child: MessageView(

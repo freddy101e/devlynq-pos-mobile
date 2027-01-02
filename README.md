@@ -20,7 +20,7 @@ Each store is its own install, so its web address is its identity.
 
 The app calls `GET /api/mobile/v1/store` and shows the store's name and logo to confirm. Then:
 - the store's theme colors, light and dark, style the whole app;
-- **Settings → Switch store** links more stores on the same device.
+- **More → Settings → Account & store** links more stores on the same device.
 
 ## Screens
 
@@ -33,6 +33,8 @@ The app calls `GET /api/mobile/v1/store` and shows the store's name and logo to 
 | My shift | Clock in/out and breaks, own person only | `devlynq.team.clock` |
 | Reports | Sales by category, payments, low stock | report permissions |
 | More | Products, categories, units, stock history, customers, groups, coupons, rewards, unpaid orders, instalments, payment types, suppliers, procurements, transactions, accounts, taxes, registers, users | each table's own read permission; create, edit and delete follow its other permissions |
+
+**More → Settings** groups account and store linking, device preferences, and store setup. Taxes and tax groups share tabs, as do units and unit groups. More search still opens the matching page directly.
 
 **Edited on the website only:** products, procurements and users. Their forms are too detailed for the app, so the app shows their lists and details only.
 

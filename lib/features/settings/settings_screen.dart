@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../main.dart';
 import '../../printing/printer.dart';
 import '../../widgets/common.dart';
+import '../data/data_list_screen.dart';
 import 'app_update_install.dart';
 import 'stores_sheet.dart';
 
@@ -23,16 +24,229 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final app = ref.watch(appProvider);
+    final storeModules = (app.session?.modules ?? const <AppModule>[]).where(isStoreSetting).toList();
+    final latest = app.store?.info.latestApp;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: _SettingsList(
+        children: [
+          PanelSection(
+            title: 'Account',
+            children: [
+              _SettingsLink(
+                icon: Icons.manage_accounts_outlined,
+                label: 'Account & store',
+                description: 'Profile, linked store and signed-in devices',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _AccountSettingsScreen())),
+              ),
+            ],
+          ),
+          PanelSection(
+            title: 'This device',
+            children: [
+              for (final tab in _DeviceTab.values)
+                _SettingsLink(
+                  icon: tab.icon,
+                  label: tab.label,
+                  description: switch (tab) {
+                    _DeviceTab.printer => 'Receipt printer, paper width and auto-print',
+                    _DeviceTab.appearance => 'Light, dark or system theme',
+                    _DeviceTab.updates =>
+                      latest != null && latest.newerThan(appVersion) ? 'Version ${latest.version} available' : 'Installed version $appVersion',
+                  },
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _DeviceSettingsScreen(initial: tab))),
+                ),
+            ],
+          ),
+          if (storeModules.isNotEmpty)
+            PanelSection(
+              title: 'Store setup',
+              children: [
+                for (final module in storeModules.where((m) => _CatalogGroup.forKey(m.key) == null))
+                  _SettingsLink(icon: moduleIcon(module.icon), label: module.label, onTap: () => openStoreSetting(context, module)),
+                for (final group in _CatalogGroup.values)
+                  if (group.available(storeModules) case final tabs when tabs.isNotEmpty)
+                    _SettingsLink(
+                      icon: moduleIcon(tabs.first.icon),
+                      label: tabs.length == 1 ? tabs.first.label : group.label,
+                      description: tabs.length > 1 ? tabs.map((tab) => tab.label).join(' · ') : null,
+                      onTap: () => openStoreSetting(context, tabs.first),
+                    ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+bool isStoreSetting(AppModule module) => module.group == 'Settings' || module.key == 'payment-types' || _CatalogGroup.forKey(module.key) != null;
+
+void openStoreSetting(BuildContext context, AppModule module) {
+  final group = _CatalogGroup.forKey(module.key);
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => group == null ? DataListScreen(module: module) : _CatalogSettingsScreen(group: group, initialKey: module.key),
+    ),
+  );
+}
+
+enum _CatalogGroup {
+  taxes('Taxes', ['taxes', 'tax-groups']),
+  units('Units', ['units', 'unit-groups']);
+
+  const _CatalogGroup(this.label, this.keys);
+
+  final String label;
+  final List<String> keys;
+
+  static _CatalogGroup? forKey(String key) {
+    for (final group in values) {
+      if (group.keys.contains(key)) return group;
+    }
+    return null;
+  }
+
+  List<AppModule> available(Iterable<AppModule> modules) {
+    final byKey = {for (final module in modules) module.key: module};
+    return [
+      for (final key in keys)
+        if (byKey[key] case final AppModule module) module,
+    ];
+  }
+}
+
+class _CatalogSettingsScreen extends ConsumerWidget {
+  const _CatalogSettingsScreen({required this.group, required this.initialKey});
+
+  final _CatalogGroup group;
+  final String initialKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final modules = group.available(ref.watch(appProvider.select((app) => app.session?.modules)) ?? const []);
+    if (modules.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text(group.label)),
+        body: const MessageView(icon: Icons.lock_outline, title: 'You do not have access to these settings.'),
+      );
+    }
+    if (modules.length == 1) return DataListScreen(key: ValueKey(modules.single.key), module: modules.single);
+
+    return _SettingsTabs(
+      key: ValueKey(modules.map((module) => module.key).join('/')),
+      title: group.label,
+      initialIndex: modules.indexWhere((module) => module.key == initialKey).clamp(0, modules.length - 1),
+      labels: [for (final module in modules) module.label],
+      pages: [for (final module in modules) DataListScreen(key: ValueKey(module.key), module: module, showAppBar: false)],
+    );
+  }
+}
+
+enum _DeviceTab {
+  printer('Printer', Icons.print_outlined),
+  appearance('Appearance', Icons.palette_outlined),
+  updates('App updates', Icons.system_update_outlined);
+
+  const _DeviceTab(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}
+
+class _DeviceSettingsScreen extends StatelessWidget {
+  const _DeviceSettingsScreen({required this.initial});
+
+  final _DeviceTab initial;
+
+  @override
+  Widget build(BuildContext context) => _SettingsTabs(
+    title: 'This device',
+    initialIndex: initial.index,
+    labels: [for (final tab in _DeviceTab.values) tab.label],
+    pages: const [
+      _SettingsList(key: PageStorageKey('printer-settings'), children: [_PrinterSettings()]),
+      _SettingsList(key: PageStorageKey('appearance-settings'), children: [_AppearanceSettings()]),
+      _SettingsList(key: PageStorageKey('update-settings'), children: [AppUpdatesSection()]),
+    ],
+  );
+}
+
+class _SettingsTabs extends StatelessWidget {
+  const _SettingsTabs({super.key, required this.title, required this.initialIndex, required this.labels, required this.pages});
+
+  final String title;
+  final int initialIndex;
+  final List<String> labels;
+  final List<Widget> pages;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = Pos.of(context);
+    return DefaultTabController(
+      length: labels.length,
+      initialIndex: initialIndex,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(title),
+          bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: pos.accent,
+            unselectedLabelColor: pos.muted,
+            indicatorColor: pos.accent,
+            dividerColor: pos.hairline,
+            tabs: [for (final label in labels) Tab(text: label)],
+          ),
+        ),
+        body: TabBarView(children: pages),
+      ),
+    );
+  }
+}
+
+class _SettingsList extends StatelessWidget {
+  const _SettingsList({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: children);
+}
+
+class _SettingsLink extends StatelessWidget {
+  const _SettingsLink({required this.icon, required this.label, required this.onTap, this.description});
+
+  final IconData icon;
+  final String label;
+  final String? description;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icon),
+    title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+    subtitle: description == null ? null : Text(description!),
+    trailing: Icon(Icons.chevron_right, color: Pos.of(context).muted),
+    onTap: onTap,
+  );
+}
+
+class _AccountSettingsScreen extends ConsumerWidget {
+  const _AccountSettingsScreen();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final pos = Pos.of(context);
     final app = ref.watch(appProvider);
     final session = app.session!;
     final store = app.store!;
-    final appearance = ref.watch(appearanceProvider);
-    final printer = ref.watch(printerProvider);
     final devices = ref.watch(myDevicesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const Text('Account & store')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
@@ -61,81 +275,15 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           PanelSection(
-            title: 'Printer',
-            children: printingSupported
-                ? [
-                    ListTile(
-                      leading: const Icon(Icons.print_outlined),
-                      title: Text(printer.ready ? (printer.name?.isNotEmpty ?? false ? printer.name! : printer.address!) : 'No printer chosen'),
-                      subtitle: Text(
-                        printer.ready
-                            ? '${switch (printer.connection) { PrinterConnection.usb => 'USB', PrinterConnection.network => 'Network · ${printer.address}', _ => 'Bluetooth' }} · ${printer.paper} mm paper'
-                            : 'Choose a Bluetooth, USB or network receipt printer.',
-                        style: TextStyle(color: pos.muted),
-                      ),
-                      trailing: Icon(Icons.chevron_right, color: pos.muted),
-                      onTap: () => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _PrinterPicker()),
-                    ),
-                    SwitchListTile(
-                      title: const Text('Print after every sale'),
-                      value: printer.autoPrint,
-                      onChanged: (v) => ref.read(printerProvider.notifier).update(printer.copyWith(autoPrint: v)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      child: Row(
-                        children: [
-                          Expanded(child: Text('Paper width', style: TextStyle(color: pos.ink, fontWeight: FontWeight.w500))),
-                          SegmentedButton<int>(
-                            showSelectedIcon: false,
-                            segments: const [ButtonSegment(value: 58, label: Text('58 mm')), ButtonSegment(value: 80, label: Text('80 mm'))],
-                            selected: {printer.paper},
-                            onSelectionChanged: (v) => ref.read(printerProvider.notifier).update(printer.copyWith(paper: v.first)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.receipt_outlined),
-                      title: const Text('Print a test receipt'),
-                      enabled: printer.ready,
-                      onTap: () async {
-                        try {
-                          await ref.read(printerProvider.notifier).printTest();
-                          if (context.mounted) showMessage(context, 'Test receipt sent.');
-                        } catch (error) {
-                          if (context.mounted) showMessage(context, ApiException.from(error).message);
-                        }
-                      },
-                    ),
-                  ]
-                : [
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text('Receipt printing over Bluetooth or USB works in the Android app.', style: TextStyle(color: pos.muted)),
-                    ),
-                  ],
-          ),
-          const AppUpdatesSection(),
-          PanelSection(
-            title: 'Look',
-            children: [
-              RadioGroup<String>(
-                groupValue: appearance,
-                onChanged: (v) => ref.read(appearanceProvider.notifier).set(v!),
-                child: Column(
-                  children: [
-                    for (final entry in AppearanceController.choices.entries) RadioListTile<String>(value: entry.key, title: Text(entry.value)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          PanelSection(
             title: 'Your signed-in devices',
             children: devices.when(
               loading: () => [const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator(minHeight: 2))],
-              error: (e, _) => [Padding(padding: const EdgeInsets.all(16), child: Text(ApiException.from(e).message, style: TextStyle(color: pos.danger)))],
+              error: (e, _) => [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(ApiException.from(e).message, style: TextStyle(color: pos.danger)),
+                ),
+              ],
               data: (list) => [
                 for (final d in list)
                   ListTile(
@@ -181,7 +329,10 @@ class SettingsScreen extends ConsumerWidget {
                   content: const Text('You are signed out and the store is removed from this device. Link it again any time.'),
                   actions: [
                     TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep it')),
-                    TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text('Remove', style: TextStyle(color: Pos.of(context).danger))),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      child: Text('Remove', style: TextStyle(color: Pos.of(context).danger)),
+                    ),
                   ],
                 ),
               );
@@ -193,9 +344,111 @@ class SettingsScreen extends ConsumerWidget {
             child: Text('Remove this store from the device', style: TextStyle(color: pos.danger)),
           ),
           const SizedBox(height: 16),
-          Text('DevLynq POS $appVersion', textAlign: TextAlign.center, style: TextStyle(color: pos.muted, fontSize: 12)),
+          Text(
+            'DevLynq POS $appVersion',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: pos.muted, fontSize: 12),
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _PrinterSettings extends ConsumerWidget {
+  const _PrinterSettings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pos = Pos.of(context);
+    final printer = ref.watch(printerProvider);
+    return PanelSection(
+      title: 'Printer',
+      children: printingSupported
+          ? [
+              ListTile(
+                leading: const Icon(Icons.print_outlined),
+                title: Text(printer.ready ? (printer.name?.isNotEmpty ?? false ? printer.name! : printer.address!) : 'No printer chosen'),
+                subtitle: Text(
+                  printer.ready
+                      ? '${switch (printer.connection) {
+                          PrinterConnection.usb => 'USB',
+                          PrinterConnection.network => 'Network · ${printer.address}',
+                          _ => 'Bluetooth',
+                        }} · ${printer.paper} mm paper'
+                      : 'Choose a Bluetooth, USB or network receipt printer.',
+                  style: TextStyle(color: pos.muted),
+                ),
+                trailing: Icon(Icons.chevron_right, color: pos.muted),
+                onTap: () => showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _PrinterPicker()),
+              ),
+              SwitchListTile(
+                title: const Text('Print after every sale'),
+                value: printer.autoPrint,
+                onChanged: (v) => ref.read(printerProvider.notifier).update(printer.copyWith(autoPrint: v)),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Paper width',
+                        style: TextStyle(color: pos.ink, fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    SegmentedButton<int>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: 58, label: Text('58 mm')),
+                        ButtonSegment(value: 80, label: Text('80 mm')),
+                      ],
+                      selected: {printer.paper},
+                      onSelectionChanged: (v) => ref.read(printerProvider.notifier).update(printer.copyWith(paper: v.first)),
+                    ),
+                  ],
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.receipt_outlined),
+                title: const Text('Print a test receipt'),
+                enabled: printer.ready,
+                onTap: () async {
+                  try {
+                    await ref.read(printerProvider.notifier).printTest();
+                    if (context.mounted) showMessage(context, 'Test receipt sent.');
+                  } catch (error) {
+                    if (context.mounted) showMessage(context, ApiException.from(error).message);
+                  }
+                },
+              ),
+            ]
+          : [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('Receipt printing over Bluetooth or USB works in the Android app.', style: TextStyle(color: pos.muted)),
+              ),
+            ],
+    );
+  }
+}
+
+class _AppearanceSettings extends ConsumerWidget {
+  const _AppearanceSettings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appearance = ref.watch(appearanceProvider);
+    return PanelSection(
+      children: [
+        RadioGroup<String>(
+          groupValue: appearance,
+          onChanged: (v) => ref.read(appearanceProvider.notifier).set(v!),
+          child: Column(
+            children: [for (final entry in AppearanceController.choices.entries) RadioListTile<String>(value: entry.key, title: Text(entry.value))],
+          ),
+        ),
+      ],
     );
   }
 }

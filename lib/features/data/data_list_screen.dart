@@ -22,9 +22,10 @@ String cleanValue(Object? value) {
 
 /// Any of the store's data tables: the same list, columns and permissions as the website.
 class DataListScreen extends ConsumerStatefulWidget {
-  const DataListScreen({super.key, required this.module});
+  const DataListScreen({super.key, required this.module, this.showAppBar = true});
 
   final AppModule module;
+  final bool showAppBar;
 
   @override
   ConsumerState<DataListScreen> createState() => _DataListScreenState();
@@ -70,13 +71,14 @@ class _DataListScreenState extends ConsumerState<DataListScreen> {
     try {
       if (_columns.isEmpty) {
         final cols = Map<String, dynamic>.from(await ref.read(apiProvider).get<Map>('crud/$_ns/columns'));
+        if (!mounted) return;
         _columns = [
           for (final e in cols.entries)
             if (e.value is Map) MapEntry(e.key, cleanValue((e.value as Map)['label'] ?? e.key)),
         ];
       }
     } catch (error) {
-      setState(() => _error = error);
+      if (mounted) setState(() => _error = error);
       return;
     }
     await _loadMore();
@@ -91,6 +93,7 @@ class _DataListScreenState extends ConsumerState<DataListScreen> {
         'per_page': 25,
         if (_search.isNotEmpty) 'search': _search,
       }));
+      if (!mounted) return;
       setState(() {
         _rows.addAll([for (final r in (data['data'] as List? ?? const [])) Map<String, dynamic>.from(r as Map)]);
         _page = toInt(data['current_page']) ?? _page + 1;
@@ -98,7 +101,7 @@ class _DataListScreenState extends ConsumerState<DataListScreen> {
         _total = toInt(data['total']) ?? _rows.length;
       });
     } catch (error) {
-      setState(() => _error = error);
+      if (mounted) setState(() => _error = error);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -110,7 +113,7 @@ class _DataListScreenState extends ConsumerState<DataListScreen> {
       return;
     }
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => DataFormScreen(module: widget.module, id: id)));
-    if (saved == true) _reload();
+    if (mounted && saved == true) _reload();
   }
 
   @override
@@ -119,7 +122,7 @@ class _DataListScreenState extends ConsumerState<DataListScreen> {
     final m = widget.module;
 
     return Scaffold(
-      appBar: AppBar(title: Text(m.label)),
+      appBar: widget.showAppBar ? AppBar(title: Text(m.label)) : null,
       floatingActionButton: m.canCreate && !webOnlyForms.contains(_ns)
           ? FloatingActionButton.extended(
               backgroundColor: pos.accent,
@@ -188,7 +191,7 @@ class _DataListScreenState extends ConsumerState<DataListScreen> {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => _DataDetail(module: widget.module, row: row, columns: _columns, onEdit: () => _openForm(id: toInt(row['id'])))),
     );
-    if (changed == true) _reload();
+    if (mounted && changed == true) _reload();
   }
 }
 
