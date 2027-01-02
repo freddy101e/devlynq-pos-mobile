@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 import 'cash_count.dart';
+import 'cash_float_suggestion.dart';
 
 /// How the till's expected cash adds up, with every entry: `GET registers/{id}/closing-summary`.
 final closingSummaryProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, int>((ref, id) async {
@@ -95,7 +96,8 @@ class _CloseRegisterScreenState extends ConsumerState<CloseRegisterScreen> {
     final data = summary.value;
     final cash = data?['cash'] is Map ? Map<String, dynamic>.from(data!['cash'] as Map) : null;
     final expected = cash == null ? widget.balance : toDouble(cash['expected']);
-    final counted = cashCountTotal(countQuantities(_fields));
+    final quantities = countQuantities(_fields);
+    final counted = cashCountTotal(quantities);
     final difference = counted - expected;
 
     return Scaffold(
@@ -146,6 +148,16 @@ class _CloseRegisterScreenState extends ConsumerState<CloseRegisterScreen> {
                       ),
                     ],
                   ),
+                  if (cash?['opening'] != null) ...[
+                    const SizedBox(height: 12),
+                    CashFloatSuggestion(
+                      registerId: widget.registerId,
+                      openingId: toInt(data?['opening_id']),
+                      opening: toDouble(cash!['opening']),
+                      quantities: quantities,
+                      available: data?['float_suggestion_available'] == true,
+                    ),
+                  ],
                 ],
               ),
             ),

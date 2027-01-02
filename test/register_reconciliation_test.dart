@@ -40,6 +40,7 @@ class RegisterApi extends Api {
   static const summary = {
     'register': {'id': 1, 'name': 'Till 1'},
     'opening_id': 12,
+    'float_suggestion_available': true,
     'opened_at': '2026-12-12T09:00:00-06:00',
     'opened_by': 'cashier',
     'opening_counts': null,
@@ -82,6 +83,14 @@ class RegisterApi extends Api {
   Future<T> post<T>(String path, [Object? data]) async {
     calls.add(path);
     bodies.add(data);
+    if (path.endsWith('/float-suggestion')) {
+      return {
+        'suggestion': {
+          'remove': 50, 'remaining': 50, 'small_change': 0, 'small_change_target': 20,
+          'rows': [{'value': 50, 'remove': 1, 'keep': 1}],
+        },
+      } as T;
+    }
     return {
           'data': {
             'history': {'balance_before': 60, 'value': 58},
@@ -92,6 +101,36 @@ class RegisterApi extends Api {
 }
 
 void main() {
+  testWidgets('the closing screen suggests cash to remove without changing the full count', (tester) async {
+    final api = RegisterApi();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [apiProvider.overrideWithValue(api), appProvider.overrideWith(RegisterApp.new)],
+      child: MaterialApp(
+        theme: buildTheme(palette: StorePalette.defaultLight, brightness: Brightness.light, radius: 12),
+        home: const CloseRegisterScreen(registerId: 1, name: 'Till 1', balance: 60),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final list = find.descendant(of: find.byType(CloseRegisterScreen), matching: find.byType(Scrollable)).first;
+    final fifties = find.byKey(const ValueKey('count-50.0'));
+    await tester.scrollUntilVisible(fifties, 200, scrollable: list);
+    await tester.enterText(fifties, '2');
+    await tester.pump();
+    expect(api.calls, ['registers/1/closing-summary']);
+
+    final suggestion = find.text('Cash to take out');
+    await tester.scrollUntilVisible(suggestion, 160, scrollable: list);
+    await tester.tap(suggestion);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(api.calls.last, 'registers/1/float-suggestion');
+    expect(api.bodies.single, {'opening_id': 12, 'counts': [{'value': 50.0, 'quantity': 2}]});
+    expect(find.text('Leave in'), findsOneWidget);
+    expect(find.text(r'Counted $100.00'), findsOneWidget);
+    expect(find.text(r'$40.00 over'), findsOneWidget);
+  });
+
   for (final canClose in [false, true]) {
     testWidgets('shared till uses server permissions (can close: $canClose)', (tester) async {
       await tester.pumpWidget(

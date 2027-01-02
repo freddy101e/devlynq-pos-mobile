@@ -1,5 +1,9 @@
 # DevLynq POS mobile app — Handoff (pick up here)
 
+**Jan 1, 2027 (Codex) — closing float suggestion.** Expand Cash to take out below the closing count to see the suggested bills and coins and what stays in the drawer. The preview targets 40% of opening cash in ones and twos where possible. It uses the store's float-suggestion API when available, and the close still sends the full count for reconciliation and manager approval. Pending the matching web update and a signed APK.
+
+Verified on the Pixel 9 against the local Till 1. A preview of two $50 bills against a $41 float suggested removing one bill and retaining $50, with the full $100 count and $59 variance still shown. The test count was discarded. The focused Flutter register tests passed.
+
 **Jan 1, 2027 (Codex) — grouped Android Settings, pending signed release.** More opens a single Settings screen with Account, This device, and permission-filtered Store setup. Printer, Appearance, and App updates share tabs. Taxes and Tax groups share tabs, as do Units and Unit groups. More search opens the matching tab directly and still uses the store's available modules. The mobile API and the public APK version are unchanged.
 
 Verification covers Settings navigation, direct search results, and partial permissions. All 55 Flutter tests passed, and analysis of the changed Dart files is clean. The Pixel 9 emulator runs a local profile build connected to `mixsip-studio.test`. Verified the grouped menu, the Tax groups list, and App updates against that store.
